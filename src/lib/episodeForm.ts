@@ -9,8 +9,11 @@
  *  - Retired fields and options are not offered for new entry; an answer
  *    already saved with one is still shown.
  *  - Progress counts live (not retired) fields that are currently shown.
+ *  - A `required` field holds the user in its section until it is answered
+ *    (saving is still allowed); a select's `default` is what the screen
+ *    pre-fills when it fills a section in.
  */
-import type { Answer, Answers, EpisodeProgress, FormDefinition, FormField, FormOption } from "@/lib/api";
+import type { Answer, Answers, EpisodeProgress, FormDefinition, FormField, FormOption, FormSection } from "@/lib/api";
 
 /** What an input holds while editing: numbers stay text until saved. */
 export type DraftValue = string | string[];
@@ -139,4 +142,25 @@ export function answerText(f: FormField, v: Answer | undefined): string {
   if (Array.isArray(v)) return v.map(label).join(", ");
   if (f.type === "select") return label(String(v));
   return f.unit ? `${v} ${f.unit}` : String(v);
+}
+
+/** Required, live, shown fields of a section that have no answer yet. */
+export function missingRequired(s: FormSection, a: Answers, vis: Set<string>): FormField[] {
+  if (s.retired) return [];
+  return s.fields.filter((f) => f.required && !f.retired && vis.has(f.key) && a[f.key] === undefined);
+}
+
+/** Index of the first section still missing a required answer, or -1. */
+export function firstIncomplete(sections: FormSection[], a: Answers, vis: Set<string>): number {
+  return sections.findIndex((s) => missingRequired(s, a, vis).length > 0);
+}
+
+/** The defaults of a section's live, shown, unanswered select fields. */
+export function sectionDefaults(s: FormSection, a: Answers, vis: Set<string>): Draft {
+  const out: Draft = {};
+  if (s.retired) return out;
+  for (const f of s.fields) {
+    if (f.default && !f.retired && vis.has(f.key) && a[f.key] === undefined) out[f.key] = f.default;
+  }
+  return out;
 }

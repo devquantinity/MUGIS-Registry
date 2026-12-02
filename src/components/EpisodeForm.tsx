@@ -13,10 +13,22 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Answers, FormDefinition, FormField, FormSection } from "@/lib/api";
-import { answerText, answersOf, offeredOptions, progressOf, visibleKeys, type Draft, type DraftValue } from "@/lib/episodeForm";
+import {
+  answerText, answersOf, firstIncomplete, missingRequired, offeredOptions, progressOf, sectionDefaults, visibleKeys,
+  type Draft, type DraftValue,
+} from "@/lib/episodeForm";
 import { Card, Modal, Progress } from "@/components/ui";
 import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
+
+/**
+ * The Charlson Comorbidity Index section. Entering it while it is still empty
+ * asks whether the patient has any comorbidities (30 Nov 2026 demo): "No"
+ * fills every field with its default (No / None) and moves on; "Yes" fills
+ * the defaults in for the user to change. The section's required fields
+ * (Solid tumour) are asked in the same prompt, as "No" skips the section.
+ */
+const CCI_SECTION = "cci";
 
 const tick = (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"
@@ -122,7 +134,7 @@ export function SectionFields({ section, draft, saved, vis, onChange, readOnly, 
         const wide = f.type === "textarea" || f.type === "multiselect";
         return (
           <div key={f.key} id={`field-${f.key}`} className={wide ? "col-span-full" : ""}>
-            <label className="label">{f.label}</label>
+            <label className="label">{f.label}{f.required && !retired && <span className="text-danger-600"> *</span>}</label>
             {retired ? (
               <p className="rounded-xl border border-line bg-cream/60 px-3 py-2.5 text-sm text-ink">
                 {answerText(f, saved[f.key])}
@@ -161,6 +173,7 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
   const [step, setStep] = useState(0);
   const [all, setAll] = useState(false);
   const [picking, setPicking] = useState(false); // phone: the section sheet
+  const [ask, setAsk] = useState<number | null>(null); // index of the CCI section while its prompt is open
   const body = useRef<HTMLDivElement | null>(null);
 
   /** Phone: bring the section to the top, just under the two pinned bars. */
@@ -178,12 +191,33 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
 
   const cur = sections[Math.min(step, sections.length - 1)];
   const stat = (key: string) => progress.sections.find((p) => p.key === key) ?? { filled: 0, total: 0 };
-  const go = (i: number) => {
+  // The first section still missing a required answer: nobody moves past it.
+  const blockAt = readOnly ? -1 : firstIncomplete(sections, answers, vis);
+  const missingHere = readOnly || !cur ? [] : missingRequired(cur, answers, vis);
+  const move = (i: number) => {
     setStep(Math.max(0, Math.min(sections.length - 1, i)));
     // Desktop returns to the top, where the rail is. On a phone the top is the
     // page title and buttons — go to the section itself instead.
     if (wide()) window.scrollTo({ top: 0, behavior: "smooth" });
     else toSection();
+  };
+  const go = (i: number) => {
+    let to = Math.max(0, Math.min(sections.length - 1, i));
+    if (blockAt >= 0 && to > blockAt) to = blockAt; // stop at the unanswered required field
+    move(to);
+    const s = sections[to];
+    if (!readOnly && s?.key === CCI_SECTION && to !== step && s.fields.every((f) => answers[f.key] === undefined)) setAsk(to);
+  };
+  const askSection = ask === null ? null : sections[ask];
+  const askRequired = askSection ? askSection.fields.filter((f) => f.required && !f.retired && vis.has(f.key)) : [];
+  /** Close the CCI prompt with the defaults filled in; "No" then moves on. */
+  const answerAsk = (none: boolean) => {
+    if (ask === null || !askSection) return;
+    for (const [k, v] of Object.entries(sectionDefaults(askSection, answers, vis))) onChange(k, v);
+    const next = ask + 1;
+    setAsk(null);
+    // The required answers were given in the prompt, so moving past is allowed.
+    if (none && next < sections.length) move(next);
   };
   const tone = progress.percent >= 80 ? "info" : progress.percent >= 40 ? "warn" : "bad";
 
@@ -194,7 +228,10 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
         <span className="text-sm font-bold tabular-nums text-ink">{progress.percent}%</span>
       </div>
       <div className="mt-1.5"><Progress value={progress.percent} tone={tone} /></div>
-      <p className="mt-1.5 text-[12px] text-soot/72">{progress.filled}/{progress.total} fields shown so far · nothing is mandatory</p>
+      <p className="mt-1.5 text-[12px] text-soot/72">
+        {progress.filled}/{progress.total} fields shown so far · {form.sections.some((s) => s.fields.some((f) => f.required && !f.retired))
+          ? <>fields marked <span className="text-danger-600">*</span> are mandatory</> : "nothing is mandatory"}
+      </p>
     </>
   );
 
@@ -289,16 +326,47 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
               <span className="text-[13px] tabular-nums text-soot/72">{stat(cur.key).filled}/{stat(cur.key).total} recorded</span>
             </div>
             <SectionFields section={cur} draft={draft} saved={saved} vis={vis} onChange={onChange} readOnly={readOnly} error={error} />
+            {missingHere.length > 0 && step < sections.length - 1 && (
+              <p role="status" className="mt-5 rounded-xl bg-danger-50 px-3 py-2 text-[13px] font-medium text-danger-700">
+                Answer {missingHere.map((f) => f.label).join(", ")} to continue.
+              </p>
+            )}
             <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
               <button className="btn-secondary shrink-0" disabled={step === 0} onClick={() => go(step - 1)}>← Back</button>
               {step < sections.length - 1
-                ? <button className="btn-secondary min-w-0" onClick={() => go(step + 1)}><span className="min-w-0 break-words text-left leading-tight">{sections[step + 1].label}</span> →</button>
+                ? <button className="btn-secondary min-w-0" disabled={missingHere.length > 0} onClick={() => go(step + 1)}><span className="min-w-0 break-words text-left leading-tight">{sections[step + 1].label}</span> →</button>
                 : <span className="text-xs font-semibold text-sage-700">Last section</span>}
             </div>
           </Card>
         )}
         {footer}
       </div>
+
+      <Modal open={askSection !== null} onClose={() => answerAsk(false)} title="Comorbidities">
+        <p className="font-semibold text-ink">Does the patient have any comorbidities?</p>
+        <p className="mt-1 text-[13.5px] text-soot/80">
+          Every {askSection?.label ?? "CCI"} item starts as No / None. Answer No to keep them and move on,
+          or Yes to go through the list.
+        </p>
+        {askRequired.length > 0 && (
+          <div className="mt-4 grid grid-cols-1 gap-3">
+            {askRequired.map((f) => (
+              <div key={f.key}>
+                <label className="label">{f.label} <span className="text-danger-600">*</span></label>
+                <FieldInput f={f} value={draft[f.key]} saved={saved} onChange={(v) => onChange(f.key, v)} />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button type="button" className="btn-secondary !border-ink/10" onClick={() => answerAsk(false)}>Yes — fill in the list</button>
+          <button type="button" className="btn-primary" disabled={askRequired.some((f) => answers[f.key] === undefined)}
+            onClick={() => answerAsk(true)}>No — continue</button>
+        </div>
+        {askRequired.some((f) => answers[f.key] === undefined) && (
+          <p className="mt-2 text-[12.5px] text-soot/72">Answer {askRequired.map((f) => f.label).join(", ")} first to continue with No.</p>
+        )}
+      </Modal>
     </div>
   );
 }
