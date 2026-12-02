@@ -141,9 +141,13 @@ export type FormField = {
   key: string; label: string; type: FieldType; help?: string; unit?: string;
   options?: FormOption[]; min?: number; max?: number; integer?: boolean; max_length?: number;
   show_if?: ShowIf; retired?: boolean;
+  /** The screen won't move past this field's section until it is answered (saving is still allowed). */
+  required?: boolean;
+  /** Select: the option the screen pre-fills (never saved by itself). */
+  default?: string;
 };
 export type FormSection = { key: string; label: string; help?: string; retired?: boolean; fields: FormField[] };
-export type FormDefinition = { sections: FormSection[] };
+export type FormDefinition = { sections: FormSection[]; applied_upgrades?: string[] };
 
 export type CancerType = { code: string; name: string; form_version: number };
 
