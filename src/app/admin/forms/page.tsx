@@ -13,7 +13,7 @@ import { Badge, Card, Check, Modal, PageHeader } from "@/components/ui";
 import { Select } from "@/components/Select";
 
 const TYPE_LABEL: Record<FieldType, string> = {
-  text: "Short text", textarea: "Long text", number: "Number", date: "Date", select: "Dropdown", multiselect: "Multiple choice",
+  text: "Short text", textarea: "Long text", number: "Number", date: "Date", datetime: "Date and time", select: "Dropdown", multiselect: "Multiple choice",
 };
 const KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
 
