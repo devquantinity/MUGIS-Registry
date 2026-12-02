@@ -145,6 +145,8 @@ export type FormField = {
   required?: boolean;
   /** Select: the option the screen pre-fills (never saved by itself). */
   default?: string;
+  /** Layout only: neighbouring fields with the same group stack in one column. */
+  group?: string;
 };
 export type FormSection = { key: string; label: string; help?: string; retired?: boolean; fields: FormField[] };
 export type FormDefinition = { sections: FormSection[]; applied_upgrades?: string[] };

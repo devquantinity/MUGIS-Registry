@@ -118,6 +118,17 @@ function shownFields(s: FormSection, vis: Set<string>, saved: Answers): FormFiel
   return s.fields.filter((f) => vis.has(f.key) && ((!f.retired && !s.retired) || saved[f.key] !== undefined));
 }
 
+/** Neighbouring fields that share a `group` form one column; every other field stands alone. */
+function columns(fields: FormField[]): FormField[][] {
+  const out: FormField[][] = [];
+  for (const f of fields) {
+    const last = out[out.length - 1];
+    if (f.group && last && last[0].group === f.group) last.push(f);
+    else out.push([f]);
+  }
+  return out;
+}
+
 export function SectionFields({ section, draft, saved, vis, onChange, readOnly, error }: {
   section: FormSection; draft: Draft; saved: Answers; vis: Set<string>;
   onChange: (key: string, v: DraftValue) => void; readOnly?: boolean;
@@ -129,25 +140,33 @@ export function SectionFields({ section, draft, saved, vis, onChange, readOnly, 
   }
   return (
     <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-      {fields.map((f) => {
-        const retired = f.retired || section.retired;
+      {columns(fields).map((col) => {
+        const cell = (f: FormField) => {
+          const retired = f.retired || section.retired;
+          return (
+            <div key={f.key} id={`field-${f.key}`}>
+              <label className="label">{f.label}{f.required && !retired && <span className="text-danger-600"> *</span>}</label>
+              {retired ? (
+                <p className="rounded-xl border border-line bg-cream/60 px-3 py-2.5 text-sm text-ink">
+                  {answerText(f, saved[f.key])}
+                  <span className="ml-2 text-[12.5px] text-soot/72">No longer collected</span>
+                </p>
+              ) : (
+                <FieldInput f={f} value={draft[f.key]} saved={saved} disabled={readOnly} onChange={(v) => onChange(f.key, v)} />
+              )}
+              {error?.key === f.key
+                ? <p className="mt-1 text-[13px] font-medium text-danger-700">{error.text}</p>
+                : hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
+            </div>
+          );
+        };
+        if (col.length > 1 || col[0].group) {
+          // A group (e.g. T, N, M; or radiology with its scan dates): one column, stacked.
+          return <div key={col[0].key} className="grid grid-cols-1 content-start gap-y-4">{col.map(cell)}</div>;
+        }
+        const f = col[0];
         const wide = f.type === "textarea" || f.type === "multiselect";
-        return (
-          <div key={f.key} id={`field-${f.key}`} className={wide ? "col-span-full" : ""}>
-            <label className="label">{f.label}{f.required && !retired && <span className="text-danger-600"> *</span>}</label>
-            {retired ? (
-              <p className="rounded-xl border border-line bg-cream/60 px-3 py-2.5 text-sm text-ink">
-                {answerText(f, saved[f.key])}
-                <span className="ml-2 text-[12.5px] text-soot/72">No longer collected</span>
-              </p>
-            ) : (
-              <FieldInput f={f} value={draft[f.key]} saved={saved} disabled={readOnly} onChange={(v) => onChange(f.key, v)} />
-            )}
-            {error?.key === f.key
-              ? <p className="mt-1 text-[13px] font-medium text-danger-700">{error.text}</p>
-              : hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
-          </div>
-        );
+        return <div key={f.key} className={wide ? "col-span-full" : ""}>{cell(f)}</div>;
       })}
     </div>
   );
