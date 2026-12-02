@@ -1,6 +1,6 @@
 "use client";
 
-import { ETHNIC_VALUES, SEX_VALUES, STATE_VALUES } from "@/lib/api";
+import { ETHNIC_OTHER, ETHNIC_VALUES, SEX_VALUES, STATE_VALUES } from "@/lib/api";
 import { ageFrom, formatMykad, isValidMykad, mykadIdentity, mykadProblem } from "@/lib/format";
 import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
@@ -12,11 +12,13 @@ export type PatientFormValue = {
   date_of_birth: string;
   sex: string;
   ethnic: string;
+  /** Free text when ethnic is "Others/Foreigner". */
+  ethnic_other: string;
   state: string;
 };
 
 export const emptyPatient: PatientFormValue = {
-  full_name: "", id_type: "mykad", id_number: "", date_of_birth: "", sex: "", ethnic: "", state: "",
+  full_name: "", id_type: "mykad", id_number: "", date_of_birth: "", sex: "", ethnic: "", ethnic_other: "", state: "",
 };
 
 /** True once the identity number is complete enough to look up. */
@@ -94,13 +96,25 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
       </div>
       <div>
         <label className="label">Ethnic</label>
-        <Select ariaLabel="Ethnic" value={value.ethnic} onChange={(v) => set("ethnic", v)} placeholder="— select —"
+        <Select ariaLabel="Ethnic" value={value.ethnic}
+          // Leaving "Others/Foreigner" drops the specified text (the server would refuse it).
+          onChange={(v) => onChange({ ...value, ethnic: v, ethnic_other: v === ETHNIC_OTHER ? value.ethnic_other : "" })}
+          placeholder="— select —"
           options={ETHNIC_VALUES.map((v) => ({ value: v, label: v }))} menuWidth={260} />
+        {value.ethnic === ETHNIC_OTHER && (
+          <div className="mt-2">
+            <label htmlFor="ethnic_other" className="sr-only">Specify ethnicity</label>
+            <input id="ethnic_other" className="input" value={value.ethnic_other}
+              onChange={(e) => set("ethnic_other", e.target.value)}
+              placeholder="Please specify, e.g. Thai, Bangladeshi" maxLength={100} autoComplete="off" />
+          </div>
+        )}
       </div>
       <div>
-        <label className="label">State</label>
-        <Select ariaLabel="State" value={value.state} onChange={(v) => set("state", v)} placeholder="— select —"
+        <label className="label">Residing state</label>
+        <Select ariaLabel="Residing state" value={value.state} onChange={(v) => set("state", v)} placeholder="— select —"
           options={STATE_VALUES.map((v) => ({ value: v, label: v }))} menuWidth={260} />
+        <p className="mt-1 text-[13px] text-soot/72">Where the patient lives, not where they were born.</p>
       </div>
     </div>
   );

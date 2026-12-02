@@ -82,13 +82,15 @@ export type Preview = { email: string; full_name?: string; role: ApiRole; centre
 export const SEX_VALUES = ["Female", "Male"] as const;
 export const ETHNIC_VALUES = ["Bajau", "Bidayuh", "Chinese", "Dayak", "Iban", "Indian", "Kadazan", "Kadazandusun",
   "Malay", "Melanau", "Murut", "Orang Asli", "Orang Sungai", "Rungus", "Others/Foreigner"] as const;
+/** The ethnicity that takes a free-text `ethnic_other`. */
+export const ETHNIC_OTHER = "Others/Foreigner";
 export const STATE_VALUES = ["Johor", "Kedah", "Kelantan", "Melaka", "Negeri Sembilan", "Pahang", "Perak", "Perlis",
   "Pulau Pinang", "Sabah", "Sarawak", "Selangor", "Terengganu", "WP Kuala Lumpur", "WP Putrajaya", "WP Labuan"] as const;
 
 export type PatientAccess = "owner" | "granted_edit" | "granted_view" | "scope";
 
 /**
- * Personal data (name, identity number, date of birth, ethnicity, state) is
+ * Personal data (name, identity number, date of birth, ethnicity, residing state) is
  * null unless `full_access`: the caller added the patient or was given access.
  * Everyone else who sees the patient gets age, sex and the cancer records.
  */
@@ -97,6 +99,8 @@ export type Patient = {
   full_access: boolean; age_years: number | null;
   full_name: string | null; id_type: "mykad" | "passport" | null; id_number?: string | null; id_number_masked?: string | null;
   date_of_birth?: string | null; sex?: string; ethnic?: string | null; state?: string | null;
+  /** Free-text ethnicity, only with ethnic "Others/Foreigner". */
+  ethnic_other?: string | null;
   access: PatientAccess; can_edit: boolean; created_at: string; updated_at: string;
   /** Cancer episodes with progress (no answers). */
   episodes: EpisodeSummary[];
@@ -109,6 +113,8 @@ export type RegistrySettings = { max_cancer_records_per_patient: number; updated
 export type PatientInput = {
   full_name?: string; id_type?: "mykad" | "passport"; id_number?: string; date_of_birth?: string;
   sex?: string; ethnic?: string; state?: string; centre_id?: string;
+  /** Only with ethnic "Others/Foreigner"; "" clears it. */
+  ethnic_other?: string;
 };
 
 /** `exists`: someone else's patient — nothing else is revealed; request access by identity number. */

@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { CLINICAL, useSession } from "@/lib/session";
-import { api, ApiError, errorText, type CancerType, type EpisodeSummary, type Patient, type PatientInput } from "@/lib/api";
+import { api, ApiError, ETHNIC_OTHER, errorText, type CancerType, type EpisodeSummary, type Patient, type PatientInput } from "@/lib/api";
 import { ACCESS_LABEL } from "@/lib/patientAccess";
 import { fmtDate, fmtDateTime, formatMykad } from "@/lib/format";
 import PatientForm, { identityComplete, identityProblem, type PatientFormValue } from "@/components/PatientForm";
@@ -17,7 +17,7 @@ import { Select } from "@/components/Select";
 function toForm(p: Patient): PatientFormValue {
   return {
     full_name: p.full_name ?? "", id_type: p.id_type ?? "mykad", id_number: p.id_number ?? "",
-    date_of_birth: p.date_of_birth ?? "", sex: p.sex ?? "", ethnic: p.ethnic ?? "", state: p.state ?? "",
+    date_of_birth: p.date_of_birth ?? "", sex: p.sex ?? "", ethnic: p.ethnic ?? "", ethnic_other: p.ethnic_other ?? "", state: p.state ?? "",
   };
 }
 
@@ -31,6 +31,9 @@ function changes(before: PatientFormValue, after: PatientFormValue): PatientInpu
   for (const k of ["date_of_birth", "sex", "ethnic", "state"] as const) {
     if (after[k] !== before[k]) out[k] = after[k];
   }
+  // Only meaningful with "Others/Foreigner"; leaving it clears the text on the server.
+  const other = after.ethnic === ETHNIC_OTHER ? after.ethnic_other.trim() : "";
+  if (after.ethnic === ETHNIC_OTHER && other !== before.ethnic_other) out.ethnic_other = other;
   return out;
 }
 
@@ -172,7 +175,7 @@ export default function PatientPage() {
                   <Restricted label="Identity number" />
                   <Restricted label="Date of birth" />
                   <Restricted label="Ethnic" />
-                  <Restricted label="State" />
+                  <Restricted label="Residing state" />
                 </dl>
               </>
             ) : (
@@ -181,8 +184,8 @@ export default function PatientPage() {
                 <Item label={patient.id_type === "mykad" ? "MyKad" : "Passport"} value={patient.id_number ? (patient.id_type === "mykad" ? formatMykad(patient.id_number) : patient.id_number) : patient.id_number_masked} mono />
                 <Item label="Date of birth" value={patient.date_of_birth ? `${fmtDate(patient.date_of_birth)}${age !== null ? ` (${age}y)` : ""}` : undefined} />
                 <Item label="Sex" value={patient.sex} />
-                <Item label="Ethnic" value={patient.ethnic} />
-                <Item label="State" value={patient.state} />
+                <Item label="Ethnic" value={patient.ethnic && patient.ethnic_other ? `${patient.ethnic} — ${patient.ethnic_other}` : patient.ethnic} />
+                <Item label="Residing state" value={patient.state} />
               </dl>
             )
           )}
