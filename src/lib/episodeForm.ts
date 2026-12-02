@@ -12,6 +12,8 @@
  *  - A `required` field holds the user in its section until it is answered
  *    (saving is still allowed); a select's `default` is what the screen
  *    pre-fills when it fills a section in.
+ *  - A `computed` field is worked out from datetime fields (operating time,
+ *    date of surgery) — shown read-only, never sent.
  */
 import type { Answer, Answers, EpisodeProgress, FormDefinition, FormField, FormOption, FormSection } from "@/lib/api";
 
@@ -92,7 +94,33 @@ export function toAnswer(f: FormField, v: DraftValue | undefined): Answer | null
   return s;
 }
 
-/** The draft as answers — for live visibility and progress. */
+const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** Minutes from one "YYYY-MM-DDTHH:MM" to another (wall-clock, as the server counts). */
+function minutesBetween(from: string, to: string): number {
+  const ms = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16));
+  return (ms(to) - ms(from)) / 60000;
+}
+
+/**
+ * What a computed field works out to from these answers: a value; null when
+ * its sources are answered but don't give one (end not after start, over the
+ * max), or when some but not all are answered; undefined when none is (a value
+ * saved before the field was computed then stands, as on the server).
+ */
+export function computedAnswer(f: FormField, a: Answers): Answer | null | undefined {
+  const c = f.computed;
+  if (!c) return undefined;
+  const src = [c.from, ...(c.to ? [c.to] : [])].map((k) => a[k]);
+  if (src.every((v) => v === undefined)) return undefined;
+  if (!src.every((v) => typeof v === "string" && DATETIME_RE.test(v))) return null;
+  const [from, to] = src as string[];
+  if (c.kind === "date_of") return from.slice(0, 10);
+  const m = minutesBetween(from, to);
+  return m > 0 && (f.max === undefined || m <= f.max) ? m : null;
+}
+
+/** The draft as answers — for live visibility and progress. Computed fields are worked out. */
 export function answersOf(form: FormDefinition, d: Draft): Answers {
   const idx = fieldIndex(form);
   const out: Answers = {};
@@ -100,6 +128,11 @@ export function answersOf(form: FormDefinition, d: Draft): Answers {
     const f = idx.get(k);
     const a = f ? toAnswer(f, v) : (v as Answer);
     if (a !== null) out[k] = a;
+  }
+  for (const f of idx.values()) {
+    const v = computedAnswer(f, out);
+    if (v === null) delete out[f.key];
+    else if (v !== undefined) out[f.key] = v;
   }
   return out;
 }
@@ -123,6 +156,7 @@ export function changesOf(form: FormDefinition, saved: Answers, d: Draft): Recor
   for (const k of new Set([...Object.keys(saved), ...Object.keys(d)])) {
     const f = idx.get(k);
     if (!f) continue; // not on this form — leave it to the server
+    if (f.computed) continue; // the server works it out
     const now = vis.has(k) ? toAnswer(f, d[k]) : null;
     if (!same(now, saved[k])) out[k] = now;
   }
@@ -135,12 +169,24 @@ export function answerError(message: string): { key: string; text: string } | nu
   return m ? { key: m[1], text: m[2] } : null;
 }
 
+/** "2026-11-03" → "03 Nov 2026", as the date picker shows it. */
+function dayText(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 /** Human text for an answer, for read-only display. */
 export function answerText(f: FormField, v: Answer | undefined): string {
   if (v === undefined) return "—";
   const label = (x: string) => f.options?.find((o) => o.value === x)?.label ?? x;
   if (Array.isArray(v)) return v.map(label).join(", ");
   if (f.type === "select") return label(String(v));
+  if (f.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(v))) return dayText(String(v));
+  if (f.type === "datetime" && DATETIME_RE.test(String(v))) return `${dayText(String(v).slice(0, 10))}, ${String(v).slice(11)}`;
+  if (f.computed?.kind === "minutes_between" && typeof v === "number") {
+    const h = Math.floor(v / 60), m = v % 60;
+    return h ? `${v} min (${h} h${m ? ` ${m} min` : ""})` : `${v} min`;
+  }
   return f.unit ? `${v} ${f.unit}` : String(v);
 }
 

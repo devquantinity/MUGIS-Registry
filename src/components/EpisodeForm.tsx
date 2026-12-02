@@ -93,6 +93,18 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
       </div>
     );
   }
+  if (f.type === "datetime") {
+    // Date from the picker, time from the time box: "YYYY-MM-DDTHH:MM" once both are set.
+    const [d = "", t = ""] = (typeof value === "string" ? value : "").split("T");
+    const put = (date: string, time: string) => onChange(date || time ? `${date}T${time}` : "");
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr),9.25rem] gap-2">
+        <DatePicker value={d} disabled={disabled} onChange={(iso) => put(iso, t)} />
+        <input type="time" aria-label={`${f.label} — time`} className="input" value={t} disabled={disabled}
+          onChange={(e) => put(d, e.target.value)} />
+      </div>
+    );
+  }
   if (f.type === "date") {
     // The picker has its own clear (× on the field, and in the calendar).
     return <DatePicker value={typeof value === "string" ? value : ""} disabled={disabled} onChange={(iso) => onChange(iso)} />;
@@ -104,7 +116,7 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
 function hint(f: FormField): string | undefined {
   const parts: string[] = [];
   if (f.help) parts.push(f.help);
-  if (f.type === "number" && (f.min !== undefined || f.max !== undefined)) {
+  if (f.type === "number" && !f.computed && (f.min !== undefined || f.max !== undefined)) {
     const unit = f.unit ? ` ${f.unit}` : "";
     if (f.min !== undefined && f.max !== undefined) parts.push(`${f.min}–${f.max}${unit}`);
     else if (f.max !== undefined) parts.push(`up to ${f.max}${unit}`);
@@ -129,8 +141,8 @@ function columns(fields: FormField[]): FormField[][] {
   return out;
 }
 
-export function SectionFields({ section, draft, saved, vis, onChange, readOnly, error }: {
-  section: FormSection; draft: Draft; saved: Answers; vis: Set<string>;
+export function SectionFields({ section, draft, saved, answers, vis, onChange, readOnly, error }: {
+  section: FormSection; draft: Draft; saved: Answers; answers: Answers; vis: Set<string>;
   onChange: (key: string, v: DraftValue) => void; readOnly?: boolean;
   error?: { key: string; text: string } | null;
 }) {
@@ -150,6 +162,16 @@ export function SectionFields({ section, draft, saved, vis, onChange, readOnly, 
                 <p className="rounded-xl border border-line bg-cream/60 px-3 py-2.5 text-sm text-ink">
                   {answerText(f, saved[f.key])}
                   <span className="ml-2 text-[12.5px] text-soot/72">No longer collected</span>
+                </p>
+              ) : f.computed ? (
+                <p className="rounded-xl border border-line bg-cream/60 px-3 py-2.5 text-sm text-ink" aria-live="polite">
+                  {answerText(f, answers[f.key])}
+                  {answers[f.key] === undefined && f.computed.kind === "minutes_between" && f.computed.to
+                    && answers[f.computed.from] !== undefined && answers[f.computed.to] !== undefined && (
+                    <span className="mt-0.5 block text-[12.5px] font-medium text-danger-700">
+                      The end must be later than the start{f.max !== undefined ? `, and no more than ${f.max % 60 ? `${f.max} minutes` : `${f.max / 60} hours`} after it` : ""}.
+                    </span>
+                  )}
                 </p>
               ) : (
                 <FieldInput f={f} value={draft[f.key]} saved={saved} disabled={readOnly} onChange={(v) => onChange(f.key, v)} />
@@ -332,7 +354,7 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
               <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-lg bg-forest-50 text-[12.5px] font-bold text-forest-500">{i + 2}</span>
               {s.label}
             </h3>
-            <SectionFields section={s} draft={draft} saved={saved} vis={vis} onChange={onChange} readOnly={readOnly} error={error} />
+            <SectionFields section={s} draft={draft} saved={saved} answers={answers} vis={vis} onChange={onChange} readOnly={readOnly} error={error} />
           </Card>
         )) : cur && (
           <Card>
@@ -344,7 +366,7 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
               </div>
               <span className="text-[13px] tabular-nums text-soot/72">{stat(cur.key).filled}/{stat(cur.key).total} recorded</span>
             </div>
-            <SectionFields section={cur} draft={draft} saved={saved} vis={vis} onChange={onChange} readOnly={readOnly} error={error} />
+            <SectionFields section={cur} draft={draft} saved={saved} answers={answers} vis={vis} onChange={onChange} readOnly={readOnly} error={error} />
             {missingHere.length > 0 && step < sections.length - 1 && (
               <p role="status" className="mt-5 rounded-xl bg-danger-50 px-3 py-2 text-[13px] font-medium text-danger-700">
                 Answer {missingHere.map((f) => f.label).join(", ")} to continue.

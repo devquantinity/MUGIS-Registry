@@ -134,7 +134,7 @@ export type AccessRequest = {
 // keys and option values never change; fields and options are retired, not
 // removed. See src/lib/episodeForm.ts for the rules the screens apply.
 
-export type FieldType = "text" | "textarea" | "number" | "date" | "select" | "multiselect";
+export type FieldType = "text" | "textarea" | "number" | "date" | "datetime" | "select" | "multiselect";
 export type FormOption = { value: string; label: string; retired?: boolean };
 export type ShowIf = { field: string; in?: string[]; not_in?: string[] };
 export type FormField = {
@@ -147,6 +147,8 @@ export type FormField = {
   default?: string;
   /** Layout only: neighbouring fields with the same group stack in one column. */
   group?: string;
+  /** Worked out by the server from datetime fields (never sent): minutes between two, or the date of one. */
+  computed?: { kind: "minutes_between" | "date_of"; from: string; to?: string };
 };
 export type FormSection = { key: string; label: string; help?: string; retired?: boolean; fields: FormField[] };
 export type FormDefinition = { sections: FormSection[]; applied_upgrades?: string[] };
