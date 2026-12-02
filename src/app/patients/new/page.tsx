@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { CLINICAL, useSession } from "@/lib/session";
-import { api, ApiError, errorText, type PatientLookup } from "@/lib/api";
+import { api, ApiError, ETHNIC_OTHER, errorText, type PatientLookup } from "@/lib/api";
 import PatientForm, { emptyPatient, identityComplete, identityProblem, type PatientFormValue } from "@/components/PatientForm";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { Select } from "@/components/Select";
@@ -64,6 +64,7 @@ export default function NewPatientPage() {
         full_name: form.full_name.trim(), id_type: form.id_type, id_number: form.id_number,
         date_of_birth: form.date_of_birth || undefined, sex: form.sex || undefined,
         ethnic: form.ethnic || undefined, state: form.state || undefined,
+        ethnic_other: form.ethnic === ETHNIC_OTHER && form.ethnic_other.trim() ? form.ethnic_other.trim() : undefined,
         centre_id: centreId || undefined,
       });
       router.push(`/patients/${p.id}`);
