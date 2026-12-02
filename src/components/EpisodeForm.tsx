@@ -270,8 +270,9 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
       </div>
       <div className="mt-1.5"><Progress value={progress.percent} tone={tone} /></div>
       <p className="mt-1.5 text-[12px] text-soot/72">
-        {progress.filled}/{progress.total} fields shown so far · {form.sections.some((s) => s.fields.some((f) => f.required && !f.retired))
-          ? <>fields marked <span className="text-danger-600">*</span> are mandatory</> : "nothing is mandatory"}
+        {form.sections.some((s) => s.fields.some((f) => f.required && !f.retired))
+          ? <>{progress.filled} of {progress.total} mandatory fields (<span className="text-danger-600">*</span>) answered</>
+          : <>{progress.filled}/{progress.total} fields shown so far · nothing is mandatory</>}
       </p>
     </>
   );

@@ -142,7 +142,17 @@ export default function PatientPage() {
         subtitle={`${patient.registry_no} · ${patient.centre.name}`}
         actions={
           editing ? null : patient.can_edit ? (
-            <button className="btn-primary" onClick={startEdit}>Edit demography</button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-primary" onClick={startEdit}>Edit demography</button>
+              {/* One record: open it. Several: take the user to the list to pick one. */}
+              {patient.episodes.length === 1 ? (
+                <Link href={`/episodes/${patient.episodes[0].id}`} className="btn-secondary">Edit cancer record</Link>
+              ) : patient.episodes.length > 1 && (
+                <button className="btn-secondary" onClick={() => document.getElementById("cancer-records")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  Edit cancer record
+                </button>
+              )}
+            </div>
           ) : (
             <button className="btn-secondary" onClick={() => setAsking(true)}>{restricted ? "Request access" : "Request edit access"}</button>
           )
@@ -204,7 +214,7 @@ export default function PatientPage() {
               <Item label="Last updated" value={fmtDateTime(patient.updated_at)} />
             </dl>
           </Card>
-          <div className="order-first lg:order-none">
+          <div id="cancer-records" className="order-first scroll-mt-[calc(var(--sticky-top)+0.75rem)] lg:order-none">
             <Episodes episodes={patient.episodes} canEdit={patient.can_edit} limit={patient.cancer_record_limit}
               onOpen={() => setOpening(true)} onRemove={setRemoving} />
           </div>
@@ -250,7 +260,7 @@ function Episodes({ episodes, canEdit, limit, onOpen, onRemove }: {
                   <span className="text-[13px] font-bold tabular-nums text-ink">{e.progress.percent}%</span>
                 </div>
                 <div className="mt-1.5"><Progress value={e.progress.percent} tone={e.progress.percent >= 80 ? "info" : e.progress.percent >= 40 ? "warn" : "bad"} /></div>
-                <p className="mt-1 text-[12.5px] text-soot/72">{e.progress.filled}/{e.progress.total} fields · updated {fmtDate(e.updated_at)}</p>
+                <p className="mt-1 text-[12.5px] text-soot/72">{e.progress.filled}/{e.progress.total} mandatory fields · updated {fmtDate(e.updated_at)}</p>
               </Link>
               {e.can_remove && (
                 <button className="mt-1 text-[12.5px] font-semibold text-danger-700 hover:underline touch:mt-0 touch:py-3.5 touch:text-[13.5px]" onClick={() => onRemove(e)}>

@@ -164,7 +164,7 @@ export default function PatientsPage() {
                     {p.episodes.length === 0 ? <span className="text-soot/60">—</span> : (
                       <div className="grid w-52 grid-cols-1 gap-1.5">
                         {p.episodes.map((e) => (
-                          <Link key={e.id} href={`/episodes/${e.id}`} onClick={(ev) => ev.stopPropagation()} className="group block touch:py-1.5" title={`${e.cancer_type_name}: ${e.progress.filled}/${e.progress.total} fields`}>
+                          <Link key={e.id} href={`/episodes/${e.id}`} onClick={(ev) => ev.stopPropagation()} className="group block touch:py-1.5" title={`${e.cancer_type_name}: ${e.progress.filled}/${e.progress.total} mandatory fields`}>
                             <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
                               <span className="min-w-0 truncate font-medium text-ink group-hover:underline">{shortCancerType(e.cancer_type, e.cancer_type_name)}</span>
                               <span className="shrink-0 tabular-nums text-soot/80">{e.progress.percent}%</span>

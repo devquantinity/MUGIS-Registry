@@ -34,7 +34,7 @@ export default function RemoveEpisodeDialog({ episode, onClose, onRemoved }: {
         <>
           <div className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-[13.5px] text-danger-700">
             <p className="font-semibold">This removes the {episode.cancer_type_name} record and everything entered in it
-              ({episode.progress.filled} of {episode.progress.total} fields).</p>
+              ({episode.progress.filled} of {episode.progress.total} mandatory fields answered).</p>
             <p className="mt-1">It will no longer appear for you or anyone else, and it cannot be restored from the registry.</p>
           </div>
           {error && <p className="mt-3 text-[13.5px] text-danger-700">{error}</p>}

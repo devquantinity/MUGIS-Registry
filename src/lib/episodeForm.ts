@@ -8,7 +8,9 @@
  *    and has an answer that is (`in`) / is not (`not_in`) listed.
  *  - Retired fields and options are not offered for new entry; an answer
  *    already saved with one is still shown.
- *  - Progress counts live (not retired) fields that are currently shown.
+ *  - Progress overall counts the mandatory (required) live fields currently
+ *    shown — 100% once all are answered; a form with no required field is
+ *    measured on every field. Per section it counts every live field shown.
  *  - A `required` field holds the user in its section until it is answered
  *    (saving is still allowed); a select's `default` is what the screen
  *    pre-fills when it fills a section in.
@@ -51,21 +53,27 @@ export function visibleKeys(form: FormDefinition, a: Answers): Set<string> {
   return vis;
 }
 
-/** Same counting as the server: live, shown fields, overall and per live section. */
+/** Same counting as the server: mandatory shown fields overall; every live shown field per section. */
 export function progressOf(form: FormDefinition, a: Answers): EpisodeProgress {
   const vis = visibleKeys(form, a);
   const out: EpisodeProgress = { filled: 0, total: 0, percent: 0, sections: [] };
+  let anyRequired = false, allFilled = 0, allTotal = 0;
   for (const s of form.sections) {
     if (s.retired) continue;
     let filled = 0, total = 0;
     for (const f of s.fields) {
-      if (f.retired || !vis.has(f.key)) continue;
+      if (f.retired) continue;
+      anyRequired ||= !!f.required;
+      if (!vis.has(f.key)) continue;
+      const answered = a[f.key] !== undefined;
       total++;
-      if (a[f.key] !== undefined) filled++;
+      if (answered) filled++;
+      if (f.required) { out.total++; if (answered) out.filled++; }
     }
-    out.filled += filled; out.total += total;
+    allFilled += filled; allTotal += total;
     out.sections.push({ key: s.key, filled, total });
   }
+  if (!anyRequired) { out.filled = allFilled; out.total = allTotal; }
   out.percent = out.total ? Math.floor((out.filled * 100) / out.total) : 0;
   return out;
 }
