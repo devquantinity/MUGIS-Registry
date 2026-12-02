@@ -9,12 +9,18 @@ import {
   api, ApiError, errorText,
   type CancerForm, type CancerType, type Episode, type Patient,
 } from "@/lib/api";
-import { answerError, changesOf, draftFrom, fieldIndex, type Draft, type DraftValue } from "@/lib/episodeForm";
+import { answerError, answersOf, changesOf, draftFrom, fieldIndex, type Draft, type DraftValue } from "@/lib/episodeForm";
 import { fmtDateTime } from "@/lib/format";
 import { EpisodeForm } from "@/components/EpisodeForm";
 import RemoveEpisodeDialog from "@/components/RemoveEpisodeDialog";
 import { Badge, Card, Modal, PageHeader } from "@/components/ui";
 import { Select } from "@/components/Select";
+
+/**
+ * "Last seen" is the key mandatory field (30 Nov 2026 demo): saving without it
+ * asks first, as the fellow logbook does not count a record until it is filled.
+ */
+const LAST_SEEN = "last_seen";
 
 /**
  * One cancer episode (GET/PATCH /cancer-episodes/{id}), filled against its
@@ -37,6 +43,7 @@ export default function EpisodePage() {
   const [retyping, setRetyping] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [more, setMore] = useState(false); // phone: the other header actions
+  const [askLastSeen, setAskLastSeen] = useState(false);
   const router = useRouter();
   useTitle(patient ? `${patient.full_name ?? patient.registry_no} · ${episode?.cancer_type_name ?? "Record"}` : "Cancer record");
 
@@ -116,8 +123,13 @@ export default function EpisodePage() {
     setNotice(null);
   }
 
-  async function save() {
-    if (!dirty || saving || !episode) return;
+  async function save(withoutLastSeen = false) {
+    if (!dirty || saving || !episode || !form) return;
+    const lastSeen = fieldIndex(form.form).get(LAST_SEEN);
+    if (!withoutLastSeen && lastSeen?.required && !lastSeen.retired && answersOf(form.form, draft)[LAST_SEEN] === undefined) {
+      setAskLastSeen(true);
+      return;
+    }
     setSaving(true); setSaveError(null); setFieldError(null); setNotice(null);
     // Answers the draft now hides are sent as cleared; say so, as the server
     // would for anything it removes itself.
@@ -153,7 +165,7 @@ export default function EpisodePage() {
           {!saveError && notice && <span className="text-[13px] font-medium text-sage-700">{notice}</span>}
           <div className="ml-auto flex gap-2">
             <button className="btn-ghost" disabled={!dirty || saving} onClick={() => { setDraft(draftFrom(episode.data)); setFieldError(null); setSaveError(null); }}>Discard</button>
-            <button className="btn-primary min-w-[5.5rem]" disabled={!dirty || saving} onClick={save}>{saving ? "Saving…" : "Save"}</button>
+            <button className="btn-primary min-w-[5.5rem]" disabled={!dirty || saving} onClick={() => save()}>{saving ? "Saving…" : "Save"}</button>
           </div>
         </div>
       </Card>
@@ -198,6 +210,19 @@ export default function EpisodePage() {
           <Badge>View only</Badge> <span className="ml-1">You can see this record but not change it. Ask for edit access on the patient record.</span>
         </p>
       )}
+
+      <Modal open={askLastSeen} onClose={() => setAskLastSeen(false)} title="Last seen is not recorded">
+        <p className="text-sm text-soot/85">
+          Record when the patient was last seen (Follow-up). Until it is filled in, this record does not count in the logbook.
+        </p>
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button className="btn-primary w-full" onClick={() => {
+            setAskLastSeen(false);
+            setFieldError({ key: LAST_SEEN, text: "Record when the patient was last seen." });
+          }}>Add Last seen</button>
+          <button className="btn-secondary w-full" onClick={() => { setAskLastSeen(false); save(true); }}>Save without it</button>
+        </div>
+      </Modal>
 
       <RemoveEpisodeDialog episode={removing ? episode : null} onClose={() => setRemoving(false)}
         onRemoved={() => router.push(`/patients/${episode.patient_id}`)} />
