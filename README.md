@@ -156,4 +156,4 @@ for a small phone first and checked at widths from 280px (Galaxy Fold) to
 - Oesophageal Adenocarcinoma, Oesophageal SCC and GIST are Phase 2.
 - Trainee logbook is Phase 2.
 
-s1.0.6+2
+s1.0.8
