@@ -56,6 +56,8 @@ export type LoginResponse = Partial<TokenResponse> & {
 };
 
 export type TwoFactorSetup = { secret: string; otpauth_uri: string; issuer: string; account: string };
+/** A new secret to scan, plus the token that confirms it (single-use, expires_in seconds). */
+export type TwoFactorRebind = TwoFactorSetup & { rebind_token: string; expires_in: number };
 
 export type Page = { page: number; page_size: number; total: number };
 
@@ -455,6 +457,11 @@ export const api = {
     request<{ access_token: string; active_centre_id: string }>("POST", "/auth/switch-centre", { centre_id }),
   setup2fa: () => request<TwoFactorSetup>("POST", "/auth/2fa/setup"),
   enable2fa: (code: string) => request<{ message: string }>("POST", "/auth/2fa/enable", { code }),
+  /** Change authenticator, step 1: a code from the current app. */
+  startRebind2fa: (code: string) => request<TwoFactorRebind>("POST", "/auth/2fa/rebind/start", { code }),
+  /** Step 2: a code from the new app. Signs out every other device. */
+  confirmRebind2fa: (rebind_token: string, code: string) =>
+    request<{ message: string }>("POST", "/auth/2fa/rebind/confirm", { rebind_token, code }),
 
   // reviewers
   registrations: (q: { status?: string; centre_id?: string; q?: string; page?: number; page_size?: number }) =>

@@ -17,6 +17,7 @@ const CRUMBS: [RegExp, Crumb[]][] = [
   [/^\/admin\/users/, [{ label: "Administration" }, { label: "Users" }]],
   [/^\/admin\/centres/, [{ label: "Administration" }, { label: "Centres" }]],
   [/^\/admin\/audit/, [{ label: "Administration" }, { label: "Audit trail" }]],
+  [/^\/profile\/security/, [{ label: "Account" }, { label: "Profile", href: "/profile" }, { label: "Security & privacy" }]],
   [/^\/profile/, [{ label: "Account" }, { label: "Profile" }]],
 ];
 

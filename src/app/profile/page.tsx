@@ -1,19 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
 import { api, errorText, API_ROLE_LABELS } from "@/lib/api";
 import { initials } from "@/components/Shell";
 import { fmtDateTime } from "@/lib/format";
-import { passwordProblems } from "@/components/AuthFrame";
 import { Badge, Card, Modal, PageHeader, Toast } from "@/components/ui";
 
 export default function ProfilePage() {
   useTitle("Profile");
   const { session, signOut, reloadMe } = useSession();
   const [edit, setEdit] = useState(false);
-  const [pw, setPw] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   if (!session) return null;
@@ -21,7 +20,7 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <PageHeader title="Profile" subtitle="Your account, centres and sign-in security." />
+      <PageHeader title="Profile" subtitle="Your account and centres." />
 
       <Card>
         {/* Below 360px the avatar sits above the name so the name and email keep the full width. */}
@@ -40,7 +39,7 @@ export default function ProfilePage() {
           </div>
           <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto">
             <button onClick={() => setEdit(true)} className="btn-secondary">Edit details</button>
-            <button onClick={() => setPw(true)} className="btn-secondary">Change password</button>
+            <Link href="/profile/security" className="btn-secondary whitespace-nowrap">Security &amp; privacy</Link>
             <button onClick={() => signOut()} className="btn-secondary gap-1.5 whitespace-nowrap">
               Logout
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -83,7 +82,6 @@ export default function ProfilePage() {
         initial={{ display_name: me.display_name ?? "", full_name: me.full_name ?? "", phone: me.phone ?? "" }}
         onSaved={async () => { await reloadMe(); setEdit(false); setToast("Details saved"); }}
       />
-      <ChangePassword open={pw} onClose={() => setPw(false)} onDone={() => signOut()} />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
@@ -131,47 +129,6 @@ function EditDetails({ open, onClose, initial, onSaved }: {
         {error && <p className="text-[13px] text-danger-700">{error}</p>}
         <div className="flex gap-2">
           <button onClick={save} disabled={busy} className="btn-primary">Save</button>
-          <button onClick={onClose} className="btn-secondary">Cancel</button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function ChangePassword({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const weak = next ? passwordProblems(next) : [];
-
-  async function save() {
-    if (weak.length) { setError(`Your new password needs ${weak.join(", ")}.`); return; }
-    if (next !== confirm) { setError("The two new passwords do not match."); return; }
-    setBusy(true); setError(null);
-    try {
-      await api.changePassword(current, next);
-      onDone(); // every session is revoked — sign in again
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal open={open} onClose={onClose} title="Change password">
-      <div className="grid grid-cols-1 gap-3">
-        <div><label className="label">Current password</label>
-          <input type="password" className="input" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" /></div>
-        <div><label className="label">New password</label>
-          <input type="password" className="input" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" /></div>
-        <div><label className="label">Confirm new password</label>
-          <input type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></div>
-        <p className="text-[13px] text-soot/72">You will be signed out on every device and sign in again with the new password.</p>
-        {error && <p className="text-[13px] text-danger-700">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button onClick={save} disabled={busy || !current || !next || !confirm} className="btn-primary whitespace-nowrap">Change password</button>
           <button onClick={onClose} className="btn-secondary">Cancel</button>
         </div>
       </div>

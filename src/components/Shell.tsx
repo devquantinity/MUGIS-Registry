@@ -403,7 +403,7 @@ function ProfileRow({ onNavigate }: { onNavigate?: () => void }) {
   const { session } = useSession();
   const pathname = usePathname();
   if (!session) return null;
-  const active = pathname === "/profile";
+  const active = pathname === "/profile" || pathname.startsWith("/profile/");
   return (
     <Link
       href="/profile"
