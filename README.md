@@ -12,13 +12,46 @@ Society (MUGIS). Phase 1 — Gastric Adenocarcinoma.
 
 ## Getting started
 
+The app signs in against the MUGIS backend (`mugis-backend`). Start that
+first (it listens on http://localhost:8080 by default), then:
+
 ```bash
+cp .env.example .env          # empty NEXT_PUBLIC_API_BASE_URL + API_PROXY_TARGET=http://localhost:8080
 npm install
-npm run dev
+npm run dev                   # reads .env
+npm run dev:staging           # reads .env.staging
+npm run build:staging         # production build against .env.staging
 ```
 
-Open http://localhost:3000. Pick a centre and role, press Continue — no
-password in demo mode. Change the role to see the access model change.
+Open http://localhost:3000 and sign in with a backend account. The first
+SYSTEM_ADMIN comes from the backend (`BOOTSTRAP_ADMIN_EMAIL`, or
+`internal/data/support-sql/CREATE_ADMIN.sql`). Everyone sets up an
+authenticator app on first sign-in.
+
+`.env` and `.env.staging` are gitignored, and `.claude/settings.json` stops
+Claude Code from reading them.
+
+## Backend integration
+
+Live against the API (`src/lib/api.ts`):
+
+| Screen | API |
+| --- | --- |
+| Sign in, 2-step code, mandatory TOTP enrolment | `/auth/login`, `/auth/login/verify-2fa`, `/auth/2fa/*`, `/auth/refresh` |
+| Request an account, activation link, invitation, password reset | `/auth/register`, `/auth/activate`, `/auth/accept-invitation`, `/auth/forgot-password`, `/auth/reset-password` |
+| Profile — details, change password, sign out | `/auth/me`, `/auth/change-password`, `/auth/logout` |
+| Centre switcher (users in several centres) | `/auth/switch-centre` |
+| Admin — Registrations (HOD, Head of Service, Admin) | `/registrations`, `/centres/{id}/consultants` |
+| Admin — Users, Admin — Centres (System Admin) | `/admin/users`, `/admin/centres` |
+
+Error messages shown to users come from `GET /api/v1/error-dictionary`.
+Tokens live in `sessionStorage` (gone when the tab closes); an expired access
+token is refreshed once on a 401, and 30 minutes without activity signs the
+user out.
+
+The registry screens below (patients, episodes, reports, export, audit) still
+run on the seeded in-browser demo data until their APIs exist. Real roles map
+onto them: Consultant → clinician scope, Fellow → trainee scope.
 
 ## What works
 
@@ -84,6 +117,35 @@ src/lib/
   seed.ts           Deterministic dummy data
 ```
 
+## Phones and tablets
+
+Clinicians use the registry on phones and iPads, so every screen is laid out
+for a small phone first and checked at widths from 280px (Galaxy Fold) to
+1920px, in portrait and landscape:
+
+| Width | Layout |
+| --- | --- |
+| below 640px (phones) | one column, bottom tab bar, dialogs as bottom sheets |
+| 640–1023px (iPad portrait) | lists as two columns of cards, bottom tab bar |
+| 1024–1279px (iPad landscape) | tables, bottom tab bar, full-width content |
+| 1280px and up | sidebar and desktop top bar |
+
+- The shell switches at `xl` (`TabBar`, `MobileHeader` and `Sidebar` in
+  `Shell.tsx`); the cancer record's section rail switches with it
+  (`EpisodeForm.tsx`). Lists are cards below `lg`, tables from `lg`.
+- `touch:` is a Tailwind variant for `(pointer: coarse)`. `.btn` and `.input`
+  are 44px tall there, and other controls get the same size. Keep text inputs
+  at 16px or iOS zooms in when they take focus.
+- `short:` is `(max-height: 500px)`, a phone held sideways: the header scrolls
+  away and the tab bar shows icons only.
+- On a phone the tab bar slides away while the keyboard is up.
+- Nothing may stick out past the screen edge, not even a hidden tooltip: a
+  phone then scrolls sideways. Chart tooltips open towards the middle.
+- A badge or date beside a name drops under it when the name would get less
+  than 10rem (`flex-wrap`, with `grow basis-40` on the name).
+- Safe-area insets and bar heights are CSS variables at the top of
+  `globals.css`.
+
 ## Not done yet
 
 - **Auth is a demo stub.** One click signs you in. Real auth is server-side:
@@ -93,3 +155,5 @@ src/lib/
 - Centre list in `src/lib/centres.ts` is placeholder data.
 - Oesophageal Adenocarcinoma, Oesophageal SCC and GIST are Phase 2.
 - Trainee logbook is Phase 2.
+
+s1.0.8

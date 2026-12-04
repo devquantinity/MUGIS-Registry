@@ -8,10 +8,10 @@ import { crumbsFor } from "@/lib/crumbs";
 
 /* ---------------- primitives ---------------- */
 
-export function Card({ children, className = "", padded = true }: {
-  children: React.ReactNode; className?: string; padded?: boolean;
+export function Card({ children, className = "", padded = true, id }: {
+  children: React.ReactNode; className?: string; padded?: boolean; id?: string;
 }) {
-  return <div className={`card ${padded ? "p-4" : ""} ${className}`}>{children}</div>;
+  return <div id={id} className={`card ${padded ? "p-4" : ""} ${className}`}>{children}</div>;
 }
 
 /**
@@ -37,7 +37,7 @@ export function Breadcrumbs() {
             </svg>
           )}
           {c.href ? (
-            <Link href={c.href} className="transition-colors hover:text-forest-600">{c.label}</Link>
+            <Link href={c.href} className="transition-colors hover:text-forest-600 touch:-my-3 touch:py-3">{c.label}</Link>
           ) : (
             <span>{c.label}</span>
           )}
@@ -53,10 +53,10 @@ export function PageHeader({ title, subtitle, actions, crumbs = true }: {
   crumbs?: boolean;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
+      <div className="min-w-0 max-w-full">
         {crumbs && <Breadcrumbs />}
-        <h1 className="font-display text-[24px] font-semibold tracking-[-0.01em] text-ink">{title}</h1>
+        <h1 className="break-words font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[24px]">{title}</h1>
         {subtitle && <p className="mt-1 max-w-[80ch] text-[15px] leading-relaxed text-soot/78">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -66,7 +66,7 @@ export function PageHeader({ title, subtitle, actions, crumbs = true }: {
 
 export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-2.5 flex items-center justify-between gap-3">
+    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <h2 className="text-[15px] font-semibold text-ink">{children}</h2>
       {right}
     </div>
@@ -117,11 +117,12 @@ export function Stat({ label, value, sub, tone = "muted", icon, delta, deltaSub,
         {delta > 0 ? "+" : ""}{delta.toFixed(1)}%
       </span>
     );
+  // h-full: tiles in one row end at the same line, whether or not they have a sub line
   return (
-    <div className="card p-4">
+    <div className="card h-full p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs text-soot/75">{label}</p>
-        {icon && <span className={`rounded-lg p-1 ${TONE[tone]}`}>{icon}</span>}
+        {icon && <span className={`shrink-0 rounded-lg p-1 ${TONE[tone]}`}>{icon}</span>}
       </div>
       <p className="mt-1.5 text-2xl font-semibold leading-none tabular-nums tracking-[-0.01em] text-ink">{value}</p>
       {(chip || sub || deltaSub) && (
@@ -131,6 +132,40 @@ export function Stat({ label, value, sub, tone = "muted", icon, delta, deltaSub,
         </p>
       )}
     </div>
+  );
+}
+
+export type StatItem = {
+  href: string; label: string; value: React.ReactNode; sub?: string; icon?: React.ReactNode; tone?: Tone;
+};
+
+/**
+ * The same numbers as a row of Stat tiles, for a phone: one card, a full-width
+ * row per number — label left, number right, the whole row a link. Tiles two
+ * to a row on a phone wrap their labels and end at different heights.
+ */
+export function StatList({ items, className = "" }: { items: StatItem[]; className?: string }) {
+  return (
+    <ul className={`card divide-y divide-ink/[0.06] overflow-hidden ${className}`}>
+      {items.map((s) => (
+        <li key={s.href + s.label}>
+          <Link href={s.href} className="flex min-h-[60px] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-cream/50 active:bg-cream/80">
+            {s.icon && (
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${TONE[s.tone ?? "muted"]}`}>{s.icon}</span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium leading-snug text-ink">{s.label}</span>
+              {s.sub && <span className="block text-[13px] leading-snug text-soot/72">{s.sub}</span>}
+            </span>
+            <span className="shrink-0 text-xl font-semibold tabular-nums text-ink">{s.value}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" className="-mr-1 shrink-0 text-soot/40" aria-hidden>
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -272,7 +307,7 @@ export function Check({ checked, onChange, label, hint, disabled, tone = "forest
     ? "border-gold-500 bg-gold-500 text-goldink"
     : "border-forest-500 bg-forest-500 text-white";
   return (
-    <label className={"group flex cursor-pointer items-start gap-3 " + (disabled ? "cursor-not-allowed opacity-50" : "")}>
+    <label className={"group flex cursor-pointer items-start gap-3 touch:min-h-[44px] touch:items-center " + (disabled ? "cursor-not-allowed opacity-50" : "")}>
       <span className="relative mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center">
         <input
           type="checkbox"
@@ -339,19 +374,23 @@ export function Modal({ open, onClose, title, children, wide }: {
   // Portalled to <body>: an ancestor with backdrop-filter (the frosted header,
   // cards) becomes the containing block for position:fixed, which pins the
   // dialog inside that element instead of the viewport.
+  // On a phone this is a bottom sheet: full width, anchored to the bottom edge
+  // where thumbs are, and clear of the home indicator. From `sm` up it is the
+  // centred dialog it always was.
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4 short:p-2">
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className={`relative z-10 max-h-[85vh] w-full overflow-y-auto rounded-2xl border border-white/60 dark:border-white/[0.08] bg-white/85 dark:bg-paper/90 shadow-raised backdrop-blur-xl ${wide ? "max-w-3xl" : "max-w-lg"}`}>
-        <div className="sticky top-0 flex items-center justify-between border-b border-ink/[0.06] bg-white/85 dark:bg-paper/90 px-5 py-3.5 backdrop-blur-xl">
+      <div role="dialog" aria-modal="true" aria-label={title}
+        className={`mg-sheet relative z-10 max-h-sheet w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-white/60 dark:border-white/[0.08] bg-white/95 dark:bg-paper/95 shadow-raised backdrop-blur-xl sm:max-h-[85vh] sm:rounded-2xl short:max-h-[calc(100dvh-1rem)] sm:bg-white/85 sm:dark:bg-paper/90 ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-ink/[0.06] bg-white/95 dark:bg-paper/95 px-5 py-3.5 backdrop-blur-xl sm:bg-white/85 sm:dark:bg-paper/90">
           <h3 className="font-display text-base font-bold text-ink">{title}</h3>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-soot hover:bg-cream">
+          <button onClick={onClose} aria-label="Close" className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-soot hover:bg-cream touch:h-11 touch:w-11">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="px-5 pb-[max(1rem,var(--safe-bottom))] pt-4 sm:pb-4">{children}</div>
       </div>
     </div>,
     document.body
@@ -424,7 +463,7 @@ export function Toast({ message, onDone }: {
   const tone = TOAST_TONE[data.tone ?? "success"];
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-4 top-5 z-[80] flex justify-center sm:inset-x-auto sm:right-5 sm:top-[76px] sm:justify-end">
+    <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--safe-top)+0.75rem)] z-[80] flex justify-center sm:inset-x-auto sm:right-5 sm:top-[76px] sm:justify-end">
       <div
         role="status"
         aria-live="polite"
@@ -482,11 +521,13 @@ export function Toast({ message, onDone }: {
 
 /* ---------------- table ---------------- */
 
-export function Table({ head, children, minWidth = 720 }: {
+export function Table({ head, children, minWidth = 720, className = "" }: {
   head: React.ReactNode; children: React.ReactNode; minWidth?: number;
+  /** e.g. `hidden md:block` when the page draws cards on a phone instead. */
+  className?: string;
 }) {
   return (
-    <div className="card overflow-x-auto">
+    <div className={`card overflow-x-auto ${className}`}>
       <table className="w-full border-collapse" style={{ minWidth }}>
         <thead className="border-b border-ink/[0.06]">{head}</thead>
         <tbody className="divide-y divide-ink/[0.05]">{children}</tbody>
@@ -675,12 +716,14 @@ export function DonutChart({ data, size = 148, unit = "", palette, stacked }: {
   );
 }
 
-export function HBar({ data, format, color }: {
+export function HBar({ data, format, color, max: fixedMax }: {
   data: { label: string; value: number }[];
   format?: (n: number) => string;
   color?: string;
+  /** Fixed scale end (e.g. 100 for percentages); defaults to the largest value. */
+  max?: number;
 }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
+  const max = fixedMax ?? Math.max(1, ...data.map((d) => d.value));
   const fill = color ?? "var(--chart-accent)";
   return (
     <ul className="space-y-0.5">
