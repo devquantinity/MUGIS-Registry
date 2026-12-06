@@ -81,9 +81,6 @@ export function DashboardOverview() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-[17px] font-semibold text-ink">Registry overview</h2>
-          <p className="text-[13px] text-soot/72">
-            Patients you can see{centre ? ` at ${centres.find((c) => c.id === centre)?.name ?? "this hospital"}` : ""}, {by === "centre" ? "by hospital" : "by the doctor who added them"}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {centres.length > 0 && (
@@ -93,11 +90,11 @@ export function DashboardOverview() {
             </div>
           )}
           <Segmented
-          value={by}
-          onChange={setBy}
-          options={[["centre", "By hospital"], ["individual", "Yours"]]}
-          ariaLabel="Group figures"
-        />
+            value={by}
+            onChange={setBy}
+            options={[["centre", "By hospital"], ["individual", "Yours"]]}
+            ariaLabel="Group figures"
+          />
         </div>
       </div>
 
@@ -178,7 +175,6 @@ function CompletenessCard({ overview, by }: { overview: Overview | null; by: Das
               data={shown.map((g) => ({ label: `${groupName(g, by)} (${g.cancer_records})`, value: g.average_completeness ?? 0 }))} />
           )}
           {toggle}
-          <p className="mt-2 text-[12.5px] text-soot/65">Share of each record&apos;s form fields answered, against the current form.</p>
         </>
       )}
     </Card>

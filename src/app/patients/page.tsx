@@ -66,7 +66,7 @@ export default function PatientsPage() {
     <div>
       <PageHeader
         title="Patients"
-        subtitle="Every patient you may see: your own, those in your scope, and any you were granted access to."
+        subtitle="Only patient you have added and granted access can be viewed."
         actions={<Link href="/patients/new" className="btn-primary">New patient</Link>}
       />
 
@@ -83,7 +83,7 @@ export default function PatientsPage() {
           {meta && <span className="ml-auto hidden text-[13px] text-soot/72 sm:inline">{meta.total} patient{meta.total === 1 ? "" : "s"}</span>}
         </div>
         <p className="mt-1.5 text-[13px] text-soot/72">
-          A registry number finds any patient you can see; a name or IC finds your own or shared patients.
+          Search by registry number / name / IC number.
           {meta && <span className="sm:hidden"> {meta.total} patient{meta.total === 1 ? "" : "s"}.</span>}
         </p>
       </div>
