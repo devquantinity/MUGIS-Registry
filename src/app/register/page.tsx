@@ -103,51 +103,48 @@ export default function RegisterPage() {
   if (done) {
     return (
       <AuthFrame>
-        <div className="mg-pop">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Request received</h1>
-          <p className="mt-2 text-sm leading-relaxed text-soot/85">
-            Thank you. Your registration will be reviewed by your centre&rsquo;s Head of Department
-            (or a system administrator). Once it is approved you will get an email with a link to
-            activate your account — then sign in with the password you just chose.
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Request received</h1>
+          <p className="mt-2 text-sm leading-relaxed text-soot">
+            Your centre&rsquo;s Head of Department (or a system administrator) will review it.
+            Once approved, you will get an email with a link to activate your account. Then sign in
+            with the password you chose.
           </p>
-          <Link href="/" className="btn-primary mt-6 w-full !py-2.5">Back to sign in</Link>
+          <Link href="/" className="btn-primary mt-8 w-full !py-2.5">Back to sign in</Link>
         </div>
       </AuthFrame>
     );
   }
 
   return (
-    <AuthFrame>
-      <form onSubmit={submit} noValidate className="mg-pop">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Request an account</h1>
-        <p className="mt-1 text-sm text-soot/80">
-          Your request is reviewed before you can sign in. All fields are required
-          (<span className="text-danger-600" aria-hidden>*</span>).
-        </p>
+    <AuthFrame wide>
+      <form onSubmit={submit} noValidate>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Request an account</h1>
+        <p className="mt-1 text-sm text-soot">We review every request before you can sign in. All fields are required.</p>
 
         <FormError>{loadError}</FormError>
 
-        <div className="mt-5 grid grid-cols-1 gap-3.5">
+        <div className="mt-8 grid grid-cols-1 gap-4">
           <div>
-            <label htmlFor="full_name" className="label">Full name <span className="text-danger-600" aria-hidden>*</span></label>
+            <label htmlFor="full_name" className="label">Full name</label>
             <input id="full_name" className={"input" + bad("full_name")} {...invalid("full_name")} aria-required value={form.full_name} onChange={(e) => set("full_name", e.target.value)} onBlur={touch("full_name")} autoComplete="name" placeholder="Dr Nur Aisyah binti Rahman" />
             <FieldError id="full_name" text={shown("full_name")} />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="email" className="label">Email <span className="text-danger-600" aria-hidden>*</span></label>
+              <label htmlFor="email" className="label">Email</label>
               <input id="email" type="email" className={"input" + bad("email")} {...invalid("email")} aria-required value={form.email} onChange={(e) => set("email", e.target.value)} onBlur={touch("email")} autoComplete="email" spellCheck={false} placeholder="you@hospital.gov.my" />
               <FieldError id="email" text={shown("email")} />
             </div>
             <div>
-              <label htmlFor="phone" className="label">Phone <span className="text-danger-600" aria-hidden>*</span></label>
+              <label htmlFor="phone" className="label">Phone</label>
               <input id="phone" type="tel" className={"input" + bad("phone")} {...invalid("phone")} aria-required value={form.phone} onChange={(e) => set("phone", e.target.value)} onBlur={touch("phone")} autoComplete="tel" placeholder="012-345 6789" />
               <FieldError id="phone" text={shown("phone")} />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[150px_1fr]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[150px_1fr]">
             <div>
-              <label className="label">Identity document <span className="text-danger-600" aria-hidden>*</span></label>
+              <label className="label">Identity document</label>
               <Select
                 ariaLabel="Identity document"
                 value={form.id_type}
@@ -156,15 +153,15 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label htmlFor="id_number" className="label">{form.id_type === "mykad" ? "MyKad number" : "Passport number"} <span className="text-danger-600" aria-hidden>*</span></label>
+              <label htmlFor="id_number" className="label">{form.id_type === "mykad" ? "MyKad number" : "Passport number"}</label>
               <input id="id_number" className={"input" + bad("id_number")} {...invalid("id_number")} aria-required value={form.id_number} onChange={(e) => set("id_number", e.target.value)} onBlur={touch("id_number")} autoComplete="off" spellCheck={false}
                 placeholder={form.id_type === "mykad" ? "900101-14-5678" : "A12345678"} />
               <FieldError id="id_number" text={shown("id_number")} />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-4">
             <div>
-              <label className="label">Centre <span className="text-danger-600" aria-hidden>*</span></label>
+              <label className="label">Centre</label>
               <Select
                 ariaLabel="Centre"
                 value={form.centre_id}
@@ -177,7 +174,7 @@ export default function RegisterPage() {
               <FieldError id="centre_id" text={shown("centre_id")} />
             </div>
             <div>
-              <label className="label">Role <span className="text-danger-600" aria-hidden>*</span></label>
+              <label className="label">Role</label>
               <Select
                 ariaLabel="Role"
                 value={form.role}
@@ -190,13 +187,13 @@ export default function RegisterPage() {
               <FieldError id="role" text={shown("role")} />
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="password" className="label">Password <span className="text-danger-600" aria-hidden>*</span></label>
+              <label htmlFor="password" className="label">Password</label>
               <input id="password" type="password" className={"input" + bad("password")} {...invalid("password")} aria-required value={form.password} onChange={(e) => set("password", e.target.value)} onBlur={touch("password")} autoComplete="new-password" />
             </div>
             <div>
-              <label htmlFor="confirm" className="label">Confirm password <span className="text-danger-600" aria-hidden>*</span></label>
+              <label htmlFor="confirm" className="label">Confirm password</label>
               <input id="confirm" type="password" className={"input" + bad("confirm")} {...invalid("confirm")} aria-required value={form.confirm} onChange={(e) => set("confirm", e.target.value)} onBlur={touch("confirm")} autoComplete="new-password" />
             </div>
           </div>
@@ -205,7 +202,7 @@ export default function RegisterPage() {
             const msg = shown("password") ?? shown("confirm");
             return (
               <p id={shown("password") ? "password-error" : shown("confirm") ? "confirm-error" : undefined}
-                className={"-mt-1 text-[13px] " + (msg ? "text-danger-700" : "text-soot/72")}>
+                className={"-mt-1 text-[13px] " + (msg ? "text-danger-700" : "text-soot")}>
                 {msg ?? "At least 12 characters, with an uppercase letter, a lowercase letter and a number."}
               </p>
             );
@@ -214,13 +211,13 @@ export default function RegisterPage() {
 
         <FormError>{error}</FormError>
 
-        <button type="submit" disabled={busy} className="btn-primary mt-5 w-full !py-2.5">
-          {busy ? <><Spinner /> Sending…</> : <>Submit request <span aria-hidden>→</span></>}
+        <button type="submit" disabled={busy} className="btn-primary mt-6 w-full !py-2.5">
+          {busy ? <><Spinner /> Sending…</> : "Submit request"}
         </button>
 
-        <p className="mt-5 text-center text-sm text-soot/80">
+        <p className="mt-6 text-center text-sm text-soot">
           Already have an account?{" "}
-          <Link href="/" className="font-semibold text-forest-600 hover:underline">Sign in</Link>
+          <Link href="/" className="font-semibold text-forest-600 underline-offset-2 hover:underline">Sign in</Link>
         </p>
       </form>
     </AuthFrame>

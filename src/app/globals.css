@@ -43,6 +43,8 @@
   --color-danger-700: 162 36 30;   /* #A2241E */
 }
 
+html, body { overflow-x: clip; }
+
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -156,6 +158,7 @@ select.input {
 @layer utilities {
   /* 100vh on a phone includes the area behind the browser's own bars */
   .min-h-app { min-height: 100vh; min-height: 100dvh; }
+  .h-app { height: 100vh; height: 100dvh; }
   .pt-safe { padding-top: var(--safe-top); }
   .pb-safe { padding-bottom: var(--safe-bottom); }
   /* bottom sheet height; vh first for browsers without dvh */
@@ -187,32 +190,86 @@ body {
 }
 
 /* ---------------------------------------------------------------
+   Signed-out screens (sign in, register, password, activation, 2FA
+   setup). They wear the MUGIS mark's own green with gold as the
+   accent; the app inside keeps the html[data-accent] colour.
+   The class sits on the AuthFrame wrapper, and on <html> while a
+   frame is mounted so portalled menus (Select) match.
+   --------------------------------------------------------------- */
+.auth-green {
+  --color-forest-50: 236 246 240;
+  --color-forest-100: 214 238 224;
+  --color-forest-200: 168 216 189;
+  --color-forest-500: 0 108 56;
+  --color-forest-600: 0 88 45;
+  --color-forest-700: 0 66 34;
+  --auth-deep: 3 44 25;        /* panel's darkest green */
+  --auth-on-panel: 255 255 255; /* text and hairlines on the panel */
+}
+
+/* The panel: deep green, a gold bloom top right, a lighter green rising
+   from the bottom left. */
+.auth-panel {
+  color: rgb(var(--auth-on-panel));
+  background:
+    radial-gradient(55% 45% at 88% 4%, rgb(var(--color-gold-400) / 0.30), transparent 70%),
+    radial-gradient(75% 60% at 0% 100%, rgb(var(--color-forest-500) / 0.95), transparent 72%),
+    linear-gradient(155deg, rgb(var(--color-forest-600)), rgb(var(--auth-deep)));
+}
+/* A fine grid that drifts one cell diagonally, fading out toward the edges. */
+.auth-grid {
+  background-image:
+    linear-gradient(to right, rgb(var(--auth-on-panel) / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--auth-on-panel) / 0.08) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 40%, black 40%, transparent 80%);
+  mask-image: radial-gradient(ellipse at 50% 40%, black 40%, transparent 80%);
+  animation: auth-grid-pan 3s linear infinite;
+}
+@keyframes auth-grid-pan {
+  from { background-position: 0 0; }
+  to { background-position: 44px 44px; }
+}
+/* The MUGIS mark behind the panel, turning once a minute. */
+.auth-spin { animation: auth-spin 60s linear infinite; }
+@keyframes auth-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-grid, .auth-spin { animation: none; }
+}
+.auth-tile {
+  border: 1px solid rgb(var(--auth-on-panel) / 0.14);
+  background-color: rgb(var(--auth-on-panel) / 0.07);
+  border-radius: 18px;
+}
+
+/* Form controls on these screens: a little larger and softer. */
+.auth-green .input {
+  border-radius: 12px;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  background-color: rgb(var(--color-cream) / 0.65);
+}
+.auth-green .input:focus { background-color: rgb(var(--color-paper)); }
+.auth-green .btn { border-radius: 12px; }
+.auth-green .btn-primary {
+  box-shadow: 0 1px 2px rgb(var(--color-forest-700) / 0.28), 0 8px 18px rgb(var(--color-forest-500) / 0.22);
+}
+.auth-green .btn-primary:disabled { box-shadow: none; }
+/* Chrome paints autofilled fields pale blue; keep them in the palette. */
+.auth-green input:-webkit-autofill,
+.auth-green input:-webkit-autofill:hover,
+.auth-green input:-webkit-autofill:focus {
+  -webkit-text-fill-color: rgb(var(--color-ink));
+  -webkit-box-shadow: 0 0 0 1000px rgb(var(--color-forest-50)) inset;
+  caret-color: rgb(var(--color-ink));
+}
+
+/* ---------------------------------------------------------------
    Sign-in screen animations
    --------------------------------------------------------------- */
-@keyframes mg-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-@keyframes mg-drift {
-  0% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(24px, -18px) scale(1.08); }
-  66% { transform: translate(-18px, 14px) scale(0.96); }
-  100% { transform: translate(0, 0) scale(1); }
-}
-@keyframes mg-drift-2 {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-28px, 20px) scale(1.1); }
-  100% { transform: translate(0, 0) scale(1); }
-}
-@keyframes mg-grid-pan {
-  0% { background-position: 0 0; }
-  100% { background-position: 44px 44px; }
-}
-@keyframes mg-rise {
-  0% { transform: scaleY(0.4); opacity: 0.35; }
-  50% { transform: scaleY(1); opacity: 1; }
-  100% { transform: scaleY(0.4); opacity: 0.35; }
-}
 @keyframes mg-pop {
   from { opacity: 0; transform: translateY(6px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -227,10 +284,6 @@ body {
    translateY(-100%), and a keyframe touching transform would fight it. */
 .mg-menu { animation: mg-menu 120ms ease-out both; }
 
-@keyframes mg-fade-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 /* ---------------------------------------------------------------
    Toast — slides in from the right, with a draw-on tick and a
    countdown rail that pauses while the pointer is over it.
@@ -288,21 +341,9 @@ body {
 .mg-settle { animation: mg-settle 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .mg-lift { animation: mg-lift 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-@keyframes mg-spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.mg-float { animation: mg-float 6s ease-in-out infinite; }
-.mg-drift { animation: mg-drift 18s ease-in-out infinite; }
-.mg-drift-2 { animation: mg-drift-2 22s ease-in-out infinite; }
-.mg-grid-pan { animation: mg-grid-pan 3s linear infinite; }
-.mg-fade-up { animation: mg-fade-up 0.5s ease-out both; }
-.mg-bar { transform-origin: bottom; animation: mg-rise 2.6s ease-in-out infinite; }
-.mg-spin-slow { animation: mg-spin-slow 60s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mg-float, .mg-drift, .mg-drift-2, .mg-grid-pan,
-  .mg-bar, .mg-fade-up, .mg-spin-slow, .mg-pop, .mg-menu,
+  .mg-pop, .mg-menu,
   .mg-toast-in, .mg-toast-out, .mg-draw, .mg-ring,
   .mg-settle, .mg-lift, .mg-sheet {
     animation: none !important;

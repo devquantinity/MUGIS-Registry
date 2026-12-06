@@ -95,13 +95,13 @@ export default function LoginScreen() {
   return (
     <AuthFrame>
       {step === "account" ? (
-        <form onSubmit={submitAccount} key="account" className="mg-pop">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Welcome</h1>
-          <p className="mt-1 text-sm text-soot/80">Upper GI Cancer Registry. Sign in with your registry account.</p>
+        <form onSubmit={submitAccount} key="account">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Welcome back</h1>
+          <p className="mt-1 text-sm text-soot">Sign in to the Upper GI Cancer Registry.</p>
 
           <FormNotice>{notice}</FormNotice>
 
-          <div className="mt-6">
+          <div className="mt-8">
             <label htmlFor="email" className="label">Email</label>
             <input
               id="email" type="email" className="input" value={email}
@@ -114,7 +114,7 @@ export default function LoginScreen() {
           <div className="mt-4">
             <div className="flex items-baseline justify-between">
               <label htmlFor="password" className="label">Password</label>
-              <Link href="/forgot-password" className="text-[13px] font-medium text-forest-600 hover:underline touch:-my-3 touch:py-3">
+              <Link href="/forgot-password" className="text-[13px] font-medium text-forest-600 underline-offset-2 hover:underline touch:-my-3 touch:py-3">
                 Forgot password?
               </Link>
             </div>
@@ -128,48 +128,47 @@ export default function LoginScreen() {
           <FormError>
             {error}
             {error && reason === "activation_pending" && (
-              <button type="button" onClick={resendActivation} className="mt-1.5 block font-semibold underline underline-offset-2">
+              <button type="button" onClick={resendActivation} className="mt-1.5 block whitespace-nowrap font-semibold underline underline-offset-2">
                 Send the activation link again
               </button>
             )}
           </FormError>
 
           <button type="submit" disabled={busy || !email.trim() || !password} className="btn-primary mt-6 w-full !py-2.5">
-            {busy ? <><Spinner /> Signing in…</> : <>Continue <span aria-hidden>→</span></>}
+            {busy ? <><Spinner /> Signing in…</> : "Continue"}
           </button>
 
-          <p className="mt-5 text-center text-sm text-soot/80">
+          <p className="mt-6 text-center text-sm text-soot">
             New to the registry?{" "}
-            <Link href="/register" className="font-semibold text-forest-600 hover:underline">Request an account</Link>
+            <Link href="/register" className="whitespace-nowrap font-semibold text-forest-600 underline-offset-2 hover:underline">Request an account</Link>
           </p>
         </form>
       ) : (
         <form
           key="code"
-          className="mg-pop"
           onSubmit={(e) => { e.preventDefault(); verify(); }}
         >
           <button
             type="button" onClick={back}
             className="mb-4 inline-flex items-center gap-1.5 text-[14.5px] font-medium text-soot/75 transition-colors hover:text-ink touch:-mt-2.5 touch:mb-1.5 touch:py-2.5"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="m12 19-7-7 7-7" /><path d="M19 12H5" />
             </svg>
             Use a different account
           </button>
 
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Two-step verification</h1>
-          <p className="mt-1 text-sm text-soot/80">Enter the 6-digit code from your authenticator app.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Two-step verification</h1>
+          <p className="mt-1 text-sm text-soot">Enter the 6-digit code from your authenticator app.</p>
 
-          <div className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-ink/[0.06] bg-white/60 py-1 pl-1 pr-3 dark:bg-white/[0.06]">
+          <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-forest-100 bg-forest-50 py-1 pl-1 pr-3">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-forest-500 text-[12px] font-bold text-white">
               {email.trim().slice(0, 1).toUpperCase()}
             </span>
             <span className="truncate text-[14px] text-soot">{email.trim()}</span>
           </div>
 
-          <div className="mt-6">
+          <div className="mt-8">
             <OtpInput
               code={code} onCode={setCode} disabled={busy}
               onComplete={(d) => verify(d)}
@@ -179,10 +178,10 @@ export default function LoginScreen() {
           <FormError>{error}</FormError>
 
           <button type="submit" disabled={busy || code.some((d) => d === "")} className="btn-primary mt-6 w-full !py-2.5">
-            {busy ? <><Spinner /> Verifying…</> : <>Verify &amp; sign in <span aria-hidden>→</span></>}
+            {busy ? <><Spinner /> Verifying…</> : "Verify and sign in"}
           </button>
 
-          <p className="mt-4 text-center text-[13px] leading-relaxed text-soot/72">
+          <p className="mt-6 text-center text-[13px] leading-relaxed text-soot">
             Lost your authenticator? Ask your registry administrator to reset it.
           </p>
         </form>
