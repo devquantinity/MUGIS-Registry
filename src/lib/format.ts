@@ -108,6 +108,22 @@ export function formatMykad(raw: string): string {
 }
 
 /**
+ * Where the caret belongs after `raw` (caret at `pos`) was reformatted to
+ * `formatted`: just after the same number of significant characters
+ * (`sig`, e.g. digits) it followed before. Keeps the caret put when a
+ * controlled input inserts separators or changes case mid-string.
+ */
+export function caretAfterFormat(raw: string, pos: number, formatted: string, sig: RegExp): number {
+  let n = 0;
+  for (const ch of raw.slice(0, pos)) if (sig.test(ch)) n++;
+  if (n === 0) return 0;
+  for (let i = 0; i < formatted.length; i++) {
+    if (sig.test(formatted[i]) && --n === 0) return i + 1;
+  }
+  return formatted.length;
+}
+
+/**
  * MyKad: YY (00-99), MM (01-12), DD valid for that month (Feb allows 29 —
  * no century, so no finer leap-year check), then 6 digits. Mirrors the
  * server (mugis-backend internal/service/identity.go).

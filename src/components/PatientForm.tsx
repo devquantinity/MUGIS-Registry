@@ -1,7 +1,8 @@
 "use client";
 
+import { useLayoutEffect, useRef, type ChangeEvent } from "react";
 import { ETHNIC_OTHER, ETHNIC_VALUES, SEX_VALUES, STATE_VALUES } from "@/lib/api";
-import { ageFrom, formatMykad, isValidMykad, mykadIdentity, mykadProblem } from "@/lib/format";
+import { ageFrom, caretAfterFormat, formatMykad, isValidMykad, mykadIdentity, mykadProblem } from "@/lib/format";
 import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 
@@ -47,9 +48,41 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
 }) {
   const set = <K extends keyof PatientFormValue>(k: K, v: PatientFormValue[K]) => onChange({ ...value, [k]: v });
 
-  function onIdNumber(raw: string) {
-    if (value.id_type !== "mykad") return set("id_number", raw.toUpperCase());
-    const id_number = formatMykad(raw);
+  // The identity number is reformatted as it is typed (dashes, upper case).
+  // Setting a controlled input's value to something other than what was typed
+  // sends the caret to the end, so remember where it should go and restore it
+  // once React has rendered.
+  const idInput = useRef<HTMLInputElement>(null);
+  const idCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (idCaret.current !== null && idInput.current) {
+      idInput.current.setSelectionRange(idCaret.current, idCaret.current);
+      idCaret.current = null;
+    }
+  });
+
+  function onIdNumber(e: ChangeEvent<HTMLInputElement>) {
+    let raw = e.target.value;
+    let pos = e.target.selectionStart ?? raw.length;
+    const mykad = value.id_type === "mykad";
+    const sig = mykad ? /\d/ : /[^\s-]/;
+    const prev = value.id_number;
+
+    // Deleting an auto-inserted dash would just get it re-added and leave the
+    // caret stuck; take the neighbouring digit with it instead.
+    const type = (e.nativeEvent as InputEvent).inputType;
+    if (mykad && raw.length < prev.length && raw.replace(/\D/g, "") === prev.replace(/\D/g, "")) {
+      const digits = [...raw].map((ch, i) => (sig.test(ch) ? i : -1)).filter((i) => i >= 0);
+      const at = type === "deleteContentForward" ? digits.find((i) => i >= pos) : digits.filter((i) => i < pos).pop();
+      if (at !== undefined) {
+        raw = raw.slice(0, at) + raw.slice(at + 1);
+        if (at < pos) pos--;
+      }
+    }
+
+    const id_number = mykad ? formatMykad(raw) : raw.toUpperCase();
+    idCaret.current = caretAfterFormat(raw, pos, id_number, sig);
+    if (!mykad) return set("id_number", id_number);
     const { dob, sex } = mykadIdentity(id_number);
     onChange({
       ...value, id_number,
@@ -77,7 +110,7 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
       </div>
       <div>
         <label className="label">{value.id_type === "mykad" ? "MyKad number" : "Passport number"} <span className="text-danger-600">*</span></label>
-        <input className="input font-mono" value={value.id_number} onChange={(e) => onIdNumber(e.target.value)}
+        <input ref={idInput} className="input font-mono" value={value.id_number} onChange={onIdNumber}
           inputMode={value.id_type === "mykad" ? "numeric" : "text"}
           placeholder={value.id_type === "mykad" ? "000000-00-0000" : "A12345678"} spellCheck={false}
           aria-invalid={!!idProblem} />
