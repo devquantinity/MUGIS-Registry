@@ -20,8 +20,20 @@ export default function OtpInput({ code, onCode, disabled, onComplete }: {
     if (next.every((d) => d !== "")) onComplete(next);
   }
 
+  /** Spread a pasted code across all six boxes. */
+  function fill(digits: string) {
+    const next = Array.from({ length: 6 }, (_, i) => digits[i] ?? "");
+    commit(next, Math.min(digits.length, 5));
+  }
+
   function setDigit(i: number, raw: string) {
-    const d = raw.replace(/\D/g, "").slice(-1);
+    const digits = raw.replace(/\D/g, "");
+    // Mobile keyboards (Gboard's clipboard chip, iOS "Paste" suggestion,
+    // authenticator autofill) insert the whole code as ordinary input with no
+    // paste event, so more than a digit or two arriving at once is a paste.
+    if (digits.length > 2) return fill(digits.slice(0, 6));
+    // Two characters: typed into a box that already held one. Keep the new one.
+    const d = digits.length === 2 && code[i] ? (digits[0] === code[i] ? digits[1] : digits[0]) : digits.slice(-1);
     const next = [...code];
     next[i] = d;
     commit(next, d && i < 5 ? i + 1 : null);
@@ -46,8 +58,7 @@ export default function OtpInput({ code, onCode, disabled, onComplete }: {
     const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
     if (!digits) return;
     e.preventDefault();
-    const next = Array.from({ length: 6 }, (_, i) => digits[i] ?? "");
-    commit(next, Math.min(digits.length, 5));
+    fill(digits);
   }
 
   const box = (i: number) => (
