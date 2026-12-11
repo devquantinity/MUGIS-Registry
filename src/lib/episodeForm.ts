@@ -218,3 +218,39 @@ export function sectionDefaults(s: FormSection, a: Answers, vis: Set<string>): D
   }
   return out;
 }
+
+/** Today in Malaysia (UTC+8, the registry's time zone) plus n days, as YYYY-MM-DD. */
+export function malaysiaDay(plusDays = 0): string {
+  const t = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  t.setUTCDate(t.getUTCDate() + plusDays);
+  return t.toISOString().slice(0, 10);
+}
+
+/** The last day a date field accepts, from its max_days_ahead; undefined when any day is fine. */
+export function lastAllowedDay(f: FormField): string | undefined {
+  return f.max_days_ahead === undefined ? undefined : malaysiaDay(f.max_days_ahead);
+}
+
+/**
+ * Why a number breaks its not_more_than (e.g. nodes positive above nodes
+ * harvested), as the server words it; null when it doesn't.
+ */
+export function limitProblem(f: FormField, a: Answers, idx: Map<string, FormField>): string | null {
+  if (!f.not_more_than) return null;
+  const v = a[f.key], limit = a[f.not_more_than];
+  if (typeof v !== "number" || typeof limit !== "number" || v <= limit) return null;
+  return `Cannot be more than ${idx.get(f.not_more_than)?.label ?? f.not_more_than} (${limit}).`;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The items of a section (those with aliases, e.g. the CCI list) that a
+ * free-text answer names, by label or alias, whole words, any case.
+ */
+export function namedItems(section: FormSection, text: string): FormField[] {
+  const t = text.toLowerCase();
+  if (!t.trim()) return [];
+  return section.fields.filter((f) => !f.retired && f.aliases?.length && [f.label, ...f.aliases].some((name) =>
+    new RegExp(`(^|[^a-z0-9])${escapeRe(name.toLowerCase())}($|[^a-z0-9])`).test(t)));
+}
