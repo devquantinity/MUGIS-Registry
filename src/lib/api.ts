@@ -151,6 +151,12 @@ export type FormField = {
   group?: string;
   /** Worked out by the server from datetime fields (never sent): minutes between two, or the date of one. */
   computed?: { kind: "minutes_between" | "date_of"; from: string; to?: string };
+  /** Date / datetime: a new date may be at most this many days after today, Malaysia time (0: not in the future). */
+  max_days_ahead?: number;
+  /** Number: may not be larger than the answer to this other number field. */
+  not_more_than?: string;
+  /** Select: other names doctors type for this item; free text naming one is pointed back to it. */
+  aliases?: string[];
 };
 export type FormSection = { key: string; label: string; help?: string; retired?: boolean; fields: FormField[] };
 export type FormDefinition = { sections: FormSection[]; applied_upgrades?: string[] };
