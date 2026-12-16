@@ -77,6 +77,21 @@ export type Registration = {
 
 export type StaffSummary = { id: string; full_name?: string; email: string };
 
+/**
+ * A fellow's request to change centre (`kind: "centre"`, `mode` move or join)
+ * or to become a consultant (`kind: "role"`). Who may decide it is worked out
+ * by the backend; `can_decide` / `can_cancel` say what this caller may do.
+ */
+export type AccountChange = {
+  id: string; kind: "centre" | "role"; status: "pending" | "approved" | "rejected" | "cancelled";
+  requester: StaffSummary; from_role: ApiRole; to_role?: ApiRole;
+  from_centres: CentreRef[]; centre: CentreRef; mode?: "move" | "join"; from_supervisor_id?: string;
+  reason?: string; decided_by?: StaffSummary; decided_at?: string; decision_note?: string;
+  created_at: string; can_decide: boolean; can_cancel: boolean;
+};
+
+export type AccountChangeInput = { kind: "centre" | "role"; centre_id: string; mode?: "move" | "join"; reason?: string };
+
 export type Preview = { email: string; full_name?: string; role: ApiRole; centre?: CentreRef };
 
 // ─── Patients ────────────────────────────────────────────────────────────────
@@ -477,6 +492,18 @@ export const api = {
   rejectRegistration: (id: string, reason?: string) =>
     request<Registration>("POST", `/registrations/${id}/reject`, reason ? { reason } : {}),
   consultants: (centreId: string) => request<StaffSummary[]>("GET", `/centres/${centreId}/consultants`),
+
+  // Account change requests: a fellow asks; a consultant, HOD, Head of Service or admin decides.
+  requestAccountChange: (body: AccountChangeInput) => request<AccountChange>("POST", "/account-change-requests", body),
+  myAccountChanges: (q: { status?: string; page?: number; page_size?: number } = {}) =>
+    request<{ items: AccountChange[]; page: Page }>("GET", `/account-change-requests/mine${qs(q)}`),
+  accountChangesToDecide: (q: { status?: string; page?: number; page_size?: number } = {}) =>
+    request<{ items: AccountChange[]; page: Page }>("GET", `/account-change-requests${qs(q)}`),
+  approveAccountChange: (id: string, body: { supervisor_id?: string; note?: string } = {}) =>
+    request<AccountChange>("POST", `/account-change-requests/${id}/approve`, body),
+  rejectAccountChange: (id: string, note?: string) =>
+    request<AccountChange>("POST", `/account-change-requests/${id}/reject`, note ? { note } : {}),
+  cancelAccountChange: (id: string) => request<AccountChange>("POST", `/account-change-requests/${id}/cancel`),
 
   // patients — clinical roles; the database decides what each caller sees
   patients: (q: { q?: string; centre_id?: string; page?: number; page_size?: number }) =>

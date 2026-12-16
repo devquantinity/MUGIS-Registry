@@ -138,6 +138,12 @@ const ICONS = {
       <path d="M12 7v5l3 2" />
     </>
   ),
+  transfer: (
+    <>
+      <path d="M4 7h14l-3.5-3.5" />
+      <path d="M20 17H6l3.5 3.5" />
+    </>
+  ),
   crumb: <path d="m9 18 6-6-6-6" />,
   menu: (
     <>
@@ -207,6 +213,12 @@ const NAV: NavGroup[] = [
         icon: ic(ICONS.approvals),
         roles: ["admin", "head", "hod"],
       },
+      {
+        href: "/admin/change-requests",
+        label: "Change Requests",
+        icon: ic(ICONS.transfer),
+        roles: ["admin", "head", "hod", "clinician"],
+      },
       { href: "/admin/users", label: "Users", icon: ic(ICONS.users), roles: ["admin"] },
       { href: "/admin/centres", label: "Centres", icon: ic(ICONS.centres), roles: ["admin"] },
       { href: "/admin/forms", label: "Cancer Forms", icon: ic(ICONS.episode), roles: ["admin"] },
@@ -262,6 +274,25 @@ function usePendingRegistrations(): number {
   return reviewer ? n : 0;
 }
 
+/** Centre and role change requests waiting on this user (everyone but fellows). */
+function usePendingChangeRequests(): number {
+  const { session } = useSession();
+  const decider = !!session && session.role !== "trainee";
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!decider) return;
+    let alive = true;
+    const load = () => api.accountChangesToDecide({ status: "pending", page_size: 1 })
+      .then((r) => { if (alive) setN(r.page.total); })
+      .catch(() => undefined);
+    load();
+    const t = window.setInterval(load, 60_000);
+    window.addEventListener("mugis:change-requests-changed", load);
+    return () => { alive = false; window.clearInterval(t); window.removeEventListener("mugis:change-requests-changed", load); };
+  }, [decider]);
+  return decider ? n : 0;
+}
+
 /** Requests waiting on this clinician's decision (owner, or HOD for a departed owner). */
 function usePendingAccessRequests(): number {
   const { session } = useSession();
@@ -285,7 +316,9 @@ function usePendingAccessRequests(): number {
 function useLiveNavCounts(): Record<string, number> {
   const pendingRegs = usePendingRegistrations();
   const pendingAccess = usePendingAccessRequests();
+  const pendingChanges = usePendingChangeRequests();
   const counts: Record<string, number> = {};
+  if (pendingChanges) counts["/admin/change-requests"] = pendingChanges;
   if (pendingRegs) counts["/admin/registrations"] = pendingRegs;
   if (pendingAccess) counts["/patients/access-requests"] = pendingAccess;
   return counts;
