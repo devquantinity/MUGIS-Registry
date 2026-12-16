@@ -8,6 +8,7 @@ import { api, errorText, API_ROLE_LABELS } from "@/lib/api";
 import { initials } from "@/components/Shell";
 import { fmtDateTime } from "@/lib/format";
 import { Badge, Card, Modal, PageHeader, Toast } from "@/components/ui";
+import { AccountChangeCard } from "@/components/AccountChangeCard";
 
 export default function ProfilePage() {
   useTitle("Profile");
@@ -75,6 +76,8 @@ export default function ProfilePage() {
           </div>
         )}
       </Card>
+
+      <AccountChangeCard me={me} />
 
       <EditDetails
         open={edit}
