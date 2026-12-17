@@ -20,7 +20,28 @@ const STATUS_TONE: Record<UserStatus, "ok" | "muted" | "warn" | "bad" | "info"> 
 };
 const PAGE_SIZE = 25;
 
-/** SYSTEM_ADMIN: the user directory (GET/POST/PATCH /admin/users). */
+/**
+ * Who manages whom (the API enforces it; this only shapes the choices):
+ * System Admin everyone; Head of Service everyone but System Admins; HOD the
+ * consultants and fellows at their own centre, inviting only to it.
+ */
+type Scope = { roles: ApiRole[]; filterRoles: ApiRole[]; ownCentres: string[] | null; blurb: string };
+function scopeFor(role: string | undefined, ownCentres: string[]): Scope | null {
+  switch (role) {
+    case "admin":
+      return { roles: CLINICAL_ROLES, filterRoles: Object.keys(API_ROLE_LABELS) as ApiRole[], ownCentres: null,
+        blurb: "Everyone with an account, in any state. Clinical staff normally self-register and are approved under Registrations; invite here to add someone directly." };
+    case "head":
+      return { roles: CLINICAL_ROLES, filterRoles: CLINICAL_ROLES, ownCentres: null,
+        blurb: "Every clinical account, at every centre. Change a role or centre, suspend, or reset a lost authenticator; invite to add someone directly." };
+    case "hod":
+      return { roles: ["CONSULTANT", "FELLOW"], filterRoles: ["CONSULTANT", "FELLOW"], ownCentres,
+        blurb: "Consultants and fellows at your centre. Promote a fellow, move someone to another centre, suspend, or reset a lost authenticator." };
+  }
+  return null;
+}
+
+/** The Users tab (GET/POST/PATCH /admin/users), for System Admin, Head of Service and HOD. */
 export default function AdminUsersPage() {
   useTitle("Users");
   const { session } = useSession();
@@ -37,7 +58,10 @@ export default function AdminUsersPage() {
   const [inviting, setInviting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const isAdmin = !!session && session.role === "admin";
+  const isAdmin = session?.role === "admin";
+  const ownKey = (session?.user.centres ?? []).map((c) => c.id).join(",");
+  const scope = scopeFor(session?.role, ownKey ? ownKey.split(",") : []);
+  const canManage = !!scope;
 
   // Debounce the search box.
   useEffect(() => {
@@ -51,18 +75,23 @@ export default function AdminUsersPage() {
       .catch((e) => setError(errorText(e)));
   }, [query, role, status, centre, page]);
 
-  useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
-  useEffect(() => { if (isAdmin) api.adminCentres().then(setCentres).catch(() => undefined); }, [isAdmin]);
+  useEffect(() => { if (canManage) load(); }, [canManage, load]);
+  useEffect(() => {
+    if (!canManage) return;
+    // The System Admin also sees closed centres; everyone else the active ones.
+    (isAdmin ? api.adminCentres() : api.centres()).then(setCentres).catch(() => undefined);
+  }, [canManage, isAdmin]);
 
   if (!session) return null;
-  if (!isAdmin) {
+  if (!scope) {
     return (
       <div className="mx-auto max-w-3xl">
         <PageHeader title="Users" />
-        <Card><p className="text-sm text-soot">Only a System Admin can manage users.</p></Card>
+        <Card><p className="text-sm text-soot">Only a System Admin, Head of Service or Head of Department can manage users.</p></Card>
       </div>
     );
   }
+  const filterCentres = scope.ownCentres ? centres.filter((c) => scope.ownCentres!.includes(c.id)) : centres;
 
   const pages = data ? Math.max(1, Math.ceil(data.page.total / PAGE_SIZE)) : 1;
   const done = (msg: string) => { setToast(msg); load(); };
@@ -71,7 +100,7 @@ export default function AdminUsersPage() {
     <div>
       <PageHeader
         title="Users"
-        subtitle="Everyone with an account, in any state. Clinical staff normally self-register and are approved under Registrations; invite here to add someone directly."
+        subtitle={scope.blurb}
         actions={<button onClick={() => setInviting(true)} className="btn-primary">Invite user</button>}
       />
 
@@ -86,7 +115,7 @@ export default function AdminUsersPage() {
             <label className="label">Role</label>
             <Select ariaLabel="Filter by role" value={role} onChange={(v) => { setRole(v); setPage(1); }}
               placeholder="All roles"
-              options={[{ value: "", label: "All roles" }, ...(Object.keys(API_ROLE_LABELS) as ApiRole[]).map((r) => ({ value: r, label: API_ROLE_LABELS[r] }))]} />
+              options={[{ value: "", label: "All roles" }, ...scope.filterRoles.map((r) => ({ value: r, label: API_ROLE_LABELS[r] }))]} />
           </div>
           <div>
             <label className="label">Status</label>
@@ -98,7 +127,7 @@ export default function AdminUsersPage() {
             <label className="label">Centre</label>
             <Select ariaLabel="Filter by centre" value={centre} onChange={(v) => { setCentre(v); setPage(1); }}
               placeholder="All centres"
-              options={[{ value: "", label: "All centres" }, ...centres.map((c) => ({ value: c.id, label: c.name, hint: c.code }))]} />
+              options={[{ value: "", label: scope.ownCentres ? "Your centres" : "All centres" }, ...filterCentres.map((c) => ({ value: c.id, label: c.name, hint: c.code }))]} />
           </div>
         </div>
       </Card>
@@ -175,10 +204,11 @@ export default function AdminUsersPage() {
         userId={managing?.id ?? null}
         selfId={session.user.id}
         centres={centres}
+        roles={scope.roles}
         onClose={() => setManaging(null)}
         onChanged={done}
       />
-      <InviteUser open={inviting} centres={centres} onClose={() => setInviting(false)} onInvited={(m) => { setInviting(false); done(m); }} />
+      <InviteUser open={inviting} centres={filterCentres} roles={scope.roles} onClose={() => setInviting(false)} onInvited={(m) => { setInviting(false); done(m); }} />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
@@ -201,8 +231,8 @@ function useConsultants(centreIds: string[]): StaffSummary[] {
 }
 
 /* ---- manage one user ---------------------------------------------------- */
-function ManageUser({ userId, selfId, centres, onClose, onChanged }: {
-  userId: string | null; selfId: string; centres: Centre[];
+function ManageUser({ userId, selfId, centres, roles, onClose, onChanged }: {
+  userId: string | null; selfId: string; centres: Centre[]; roles: ApiRole[];
   onClose: () => void; onChanged: (msg: string) => void;
 }) {
   const [u, setU] = useState<AdminUser | null>(null);
@@ -316,7 +346,7 @@ function ManageUser({ userId, selfId, centres, onClose, onChanged }: {
                         setCentreIds([keep]); setPrimary(keep);
                       }
                     }}
-                    options={CLINICAL_ROLES.map((r) => ({ value: r, label: API_ROLE_LABELS[r] }))}
+                    options={roles.map((r) => ({ value: r, label: API_ROLE_LABELS[r] }))}
                   />
                 </div>
                 {role === "FELLOW" && (
@@ -403,8 +433,8 @@ function ManageUser({ userId, selfId, centres, onClose, onChanged }: {
 }
 
 /* ---- invite ------------------------------------------------------------- */
-function InviteUser({ open, centres, onClose, onInvited }: {
-  open: boolean; centres: Centre[]; onClose: () => void; onInvited: (msg: string) => void;
+function InviteUser({ open, centres, roles, onClose, onInvited }: {
+  open: boolean; centres: Centre[]; roles: ApiRole[]; onClose: () => void; onInvited: (msg: string) => void;
 }) {
   const [form, setForm] = useState({ email: "", full_name: "", role: "CONSULTANT" as ApiRole, centre_id: "", supervisor_id: "" });
   const [error, setError] = useState<string | null>(null);
@@ -441,7 +471,7 @@ function InviteUser({ open, centres, onClose, onInvited }: {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div><label className="label">Role</label>
             <Select ariaLabel="Role" value={form.role} onChange={(v) => setForm({ ...form, role: v as ApiRole, supervisor_id: "" })}
-              options={CLINICAL_ROLES.map((r) => ({ value: r, label: API_ROLE_LABELS[r] }))} /></div>
+              options={roles.map((r) => ({ value: r, label: API_ROLE_LABELS[r] }))} /></div>
           <div><label className="label">Centre</label>
             <Select ariaLabel="Centre" value={form.centre_id} onChange={(v) => setForm({ ...form, centre_id: v, supervisor_id: "" })}
               placeholder="— choose —"
