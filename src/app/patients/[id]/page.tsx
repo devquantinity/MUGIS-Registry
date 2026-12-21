@@ -10,6 +10,7 @@ import { ACCESS_LABEL } from "@/lib/patientAccess";
 import { fmtDate, fmtDateTime, formatMykad } from "@/lib/format";
 import PatientForm, { identityComplete, identityProblem, type PatientFormValue } from "@/components/PatientForm";
 import PatientAccessPanel from "@/components/PatientAccessPanel";
+import PatientQRCard from "@/components/PatientQRCard";
 import RemoveEpisodeDialog from "@/components/RemoveEpisodeDialog";
 import { Badge, Card, Modal, PageHeader, Progress, SectionTitle } from "@/components/ui";
 import { Select } from "@/components/Select";
@@ -219,6 +220,7 @@ export default function PatientPage() {
               onOpen={() => setOpening(true)} onRemove={setRemoving} />
           </div>
           <PatientAccessPanel patientId={patient.id} />
+          {patient.full_access && <PatientQRCard patientId={patient.id} canReplace={patient.access === "owner"} />}
         </div>
       </div>
 
