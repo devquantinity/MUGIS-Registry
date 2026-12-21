@@ -12,7 +12,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "MUGIS — Upper GI Cancer Registry",
   description:
-    "National registry for upper gastrointestinal cancer: structured data capture, secure role-based access, audit trail and reporting for MUGIS centres.",
+    "National registry for upper gastrointestinal cancer: structured data capture and secure role-based access for MUGIS centres.",
 };
 
 export const viewport: Viewport = {
