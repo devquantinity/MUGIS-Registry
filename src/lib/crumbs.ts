@@ -12,11 +12,9 @@ const CRUMBS: [RegExp, Crumb[]][] = [
   [/^\/patients/, [{ label: "Registry" }, { label: "Patients" }]],
   [/^\/episodes\/[^/]+/, [{ label: "Registry" }, { label: "Patients", href: "/patients" }, { label: "Cancer record" }]],
   [/^\/admin\/forms/, [{ label: "Administration" }, { label: "Cancer forms" }]],
-  [/^\/reports\/export/, [{ label: "Reports", href: "/reports" }, { label: "Data export" }]],
-  [/^\/reports/, [{ label: "Reports" }]],
+  [/^\/reports\/export/, [{ label: "Data export" }]],
   [/^\/admin\/users/, [{ label: "Administration" }, { label: "Users" }]],
   [/^\/admin\/centres/, [{ label: "Administration" }, { label: "Centres" }]],
-  [/^\/admin\/audit/, [{ label: "Administration" }, { label: "Audit trail" }]],
   [/^\/profile\/security/, [{ label: "Account" }, { label: "Profile", href: "/profile" }, { label: "Security & privacy" }]],
   [/^\/profile/, [{ label: "Account" }, { label: "Profile" }]],
 ];
