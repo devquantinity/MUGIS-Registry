@@ -14,7 +14,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Answers, FormDefinition, FormField, FormSection } from "@/lib/api";
 import {
-  answerText, answersOf, firstIncomplete, missingRequired, offeredOptions, progressOf, sectionDefaults, visibleKeys,
+  answerText, answersOf, firstIncomplete, lastAllowedDay, limitProblem, missingRequired, namedItems,
+  offeredOptions, progressOf, sectionDefaults, visibleKeys,
   type Draft, type DraftValue,
 } from "@/lib/episodeForm";
 import { Card, Modal, Progress } from "@/components/ui";
@@ -99,7 +100,7 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
     const put = (date: string, time: string) => onChange(date || time ? `${date}T${time}` : "");
     return (
       <div className="grid grid-cols-[minmax(0,1fr),9.25rem] gap-2">
-        <DatePicker value={d} disabled={disabled} onChange={(iso) => put(iso, t)} />
+        <DatePicker value={d} max={lastAllowedDay(f)} disabled={disabled} onChange={(iso) => put(iso, t)} />
         <input type="time" aria-label={`${f.label} — time`} className="input" value={t} disabled={disabled}
           onChange={(e) => put(d, e.target.value)} />
       </div>
@@ -107,7 +108,7 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
   }
   if (f.type === "date") {
     // The picker has its own clear (× on the field, and in the calendar).
-    return <DatePicker value={typeof value === "string" ? value : ""} disabled={disabled} onChange={(iso) => onChange(iso)} />;
+    return <DatePicker value={typeof value === "string" ? value : ""} max={lastAllowedDay(f)} disabled={disabled} onChange={(iso) => onChange(iso)} />;
   }
   return <input type="text" aria-label={f.label} className="input" value={typeof value === "string" ? value : ""} disabled={disabled}
     maxLength={f.max_length ?? 500} onChange={(e) => onChange(e.target.value)} />;
@@ -122,7 +123,27 @@ function hint(f: FormField): string | undefined {
     else if (f.max !== undefined) parts.push(`up to ${f.max}${unit}`);
     if (f.integer) parts.push("whole number");
   }
+  if (f.max_days_ahead !== undefined) {
+    parts.push(f.max_days_ahead === 0 ? "not in the future" : f.max_days_ahead === 1 ? "no later than tomorrow" : `at most ${f.max_days_ahead} days ahead`);
+  }
   return parts.length ? parts.join(" · ") : undefined;
+}
+
+/**
+ * Free text that names an item of the section's list (the CCI): that item
+ * should be answered in the list instead (UAT feedback, Dec 2026).
+ */
+function NamedItemsWarning({ section, f, value }: { section: FormSection; f: FormField; value: DraftValue | undefined }) {
+  if ((f.type !== "text" && f.type !== "textarea") || typeof value !== "string") return null;
+  const named = namedItems(section, value);
+  if (named.length === 0) return null;
+  const names = named.map((x) => x.label);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} are` : `${names[0]} is`;
+  return (
+    <p role="status" className="mt-1 rounded-lg bg-gold-100/70 px-2.5 py-1.5 text-[13px] font-medium text-goldink">
+      {list} in the {section.label} list. Answer {named.length > 1 ? "them" : "it"} there instead of typing {named.length > 1 ? "them" : "it"} here.
+    </p>
+  );
 }
 
 /** The fields of one section that are on screen: shown by their condition, and live or already answered. */
@@ -147,6 +168,7 @@ export function SectionFields({ section, draft, saved, answers, vis, onChange, r
   error?: { key: string; text: string } | null;
 }) {
   const fields = shownFields(section, vis, saved);
+  const idx = useMemo(() => new Map(section.fields.map((f) => [f.key, f])), [section]);
   if (fields.length === 0) {
     return <p className="text-sm text-soot/75">Nothing to record here yet — fields appear as earlier answers call for them.</p>;
   }
@@ -178,7 +200,10 @@ export function SectionFields({ section, draft, saved, answers, vis, onChange, r
               )}
               {error?.key === f.key
                 ? <p className="mt-1 text-[13px] font-medium text-danger-700">{error.text}</p>
-                : hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
+                : limitProblem(f, answers, idx)
+                  ? <p className="mt-1 text-[13px] font-medium text-danger-700">{limitProblem(f, answers, idx)}</p>
+                  : hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
+              {!retired && !readOnly && <NamedItemsWarning section={section} f={f} value={draft[f.key]} />}
             </div>
           );
         };
@@ -251,6 +276,8 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
   };
   const askSection = ask === null ? null : sections[ask];
   const askRequired = askSection ? askSection.fields.filter((f) => f.required && !f.retired && vis.has(f.key)) : [];
+  // "No" says no CCI comorbidity, so free text naming one must go to the list instead.
+  const askNamed = askSection ? askRequired.some((f) => typeof draft[f.key] === "string" && namedItems(askSection, draft[f.key] as string).length > 0) : false;
   /** Close the CCI prompt with the defaults filled in; "No" then moves on. */
   const answerAsk = (none: boolean) => {
     if (ask === null || !askSection) return;
@@ -396,13 +423,15 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
               <div key={f.key}>
                 <label className="label">{f.label} <span className="text-danger-600">*</span></label>
                 <FieldInput f={f} value={draft[f.key]} saved={saved} onChange={(v) => onChange(f.key, v)} />
+                {hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
+                {askSection && <NamedItemsWarning section={askSection} f={f} value={draft[f.key]} />}
               </div>
             ))}
           </div>
         )}
         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button type="button" className="btn-secondary !border-ink/10" onClick={() => answerAsk(false)}>Yes — fill in the list</button>
-          <button type="button" className="btn-primary" disabled={askRequired.some((f) => answers[f.key] === undefined)}
+          <button type="button" className="btn-primary" disabled={askNamed || askRequired.some((f) => answers[f.key] === undefined)}
             onClick={() => answerAsk(true)}>No — continue</button>
         </div>
         {askRequired.some((f) => answers[f.key] === undefined) && (

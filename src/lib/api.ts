@@ -122,6 +122,12 @@ export type PatientInput = {
 /** `exists`: someone else's patient — nothing else is revealed; request access by identity number. */
 export type PatientLookup = { status: "none" | "visible" | "exists"; patient_id?: string; registry_no?: string };
 
+/** The code on a patient's registry card; the card's QR holds `<this site>/q/<code>`. */
+export type PatientQRCode = { code: string; registry_no: string; created_at: string };
+
+/** A scanned card: `visible` with the patient when you may see it; otherwise request access with the code. */
+export type PatientQRScan = { visible: boolean; patient_id?: string; access?: PatientAccess };
+
 export type AccessRequest = {
   /** Absent for your own request until you have full access (a request by identity number never names the record). */
   id: string; patient_id?: string; registry_no?: string; patient_name?: string;
@@ -151,6 +157,12 @@ export type FormField = {
   group?: string;
   /** Worked out by the server from datetime fields (never sent): minutes between two, or the date of one. */
   computed?: { kind: "minutes_between" | "date_of"; from: string; to?: string };
+  /** Date / datetime: a new date may be at most this many days after today, Malaysia time (0: not in the future). */
+  max_days_ahead?: number;
+  /** Number: may not be larger than the answer to this other number field. */
+  not_more_than?: string;
+  /** Select: other names doctors type for this item; free text naming one is pointed back to it. */
+  aliases?: string[];
 };
 export type FormSection = { key: string; label: string; help?: string; retired?: boolean; fields: FormField[] };
 export type FormDefinition = { sections: FormSection[]; applied_upgrades?: string[] };
@@ -490,6 +502,15 @@ export const api = {
     request<AccessRequest>("POST", `/patients/${id}/access`, { email, permission }),
   revokePatientAccess: (id: string, grantId: string) =>
     request<AccessRequest>("DELETE", `/patients/${id}/access/${grantId}`),
+  /** The code on the patient's registry card (made on first use). Owner and full-access doctors only: 403 qr_code_full_access_only otherwise. */
+  patientQRCode: (id: string) => request<PatientQRCode>("GET", `/patients/${id}/qr-code`),
+  /** New code for a lost card; the old one stops working. Whoever decides the patient's access. */
+  replacePatientQRCode: (id: string) => request<PatientQRCode>("POST", `/patients/${id}/qr-code/replace`),
+  /** Where a scanned card leads: the patient if you may see it, else only `visible: false`. 404 qr_code_not_found, 410 qr_code_replaced. */
+  scanPatientQRCode: (code: string) => request<PatientQRScan>("GET", `/patient-qr-codes/${encodeURIComponent(code)}`),
+  /** Ask the owner for access to the patient on a card; names the record only once approved. */
+  requestAccessByQRCode: (code: string, permission: "view" | "edit", reason?: string) =>
+    request<AccessRequest>("POST", `/patient-qr-codes/${encodeURIComponent(code)}/access-requests`, { permission, reason: reason || undefined }),
   accessRequests: (q: { box: "incoming" | "outgoing"; status?: string; page?: number; page_size?: number }) =>
     request<{ items: AccessRequest[]; page: Page }>("GET", `/patient-access-requests${qs(q)}`),
   decideAccess: (id: string, approve: boolean, note?: string) =>

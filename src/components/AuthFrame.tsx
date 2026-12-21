@@ -7,116 +7,93 @@ import { api } from "@/lib/api";
 
 /* ---- inline icons ---------------------------------------------------- */
 const Shield = ({ className = "" }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
     <path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.3-7.5 9.5-4.4-1.2-7.5-4.9-7.5-9.5V6L12 3Z" />
     <path d="m9 12 2 2 4-4" />
   </svg>
 );
 const Trail = ({ className = "" }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
     <path d="M12 21a9 9 0 1 0-9-9" />
     <path d="M3 3v4.5h4.5" />
     <path d="M12 7.5V12l3 1.8" />
   </svg>
 );
 
-/* ---- right-hand visual panel ----------------------------------------- */
+/* ---- right-hand panel: deep green, gold accents, a slow grid and mark -- */
 function VisualPanel() {
   const [centres, setCentres] = useState<number | null>(null);
   useEffect(() => {
     api.centres().then((c) => setCentres(c.length)).catch(() => setCentres(null));
   }, []);
   return (
-    <div className="relative hidden overflow-hidden bg-forest-500 lg:flex lg:w-1/2">
-      <div
-        className="mg-drift pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full"
-        style={{ background: "radial-gradient(circle, rgba(224,160,32,0.30) 0%, rgba(224,160,32,0) 70%)" }}
-      />
-      <div
-        className="mg-drift-2 pointer-events-none absolute -bottom-24 left-1/4 h-96 w-96 rounded-full"
-        style={{ background: "radial-gradient(circle, rgba(224,160,32,0.14) 0%, rgba(224,160,32,0) 70%)" }}
-      />
-      <div
-        className="mg-grid-pan pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
-          backgroundSize: "44px 44px",
-          maskImage: "radial-gradient(ellipse at 50% 40%, black 40%, transparent 80%)",
-          WebkitMaskImage: "radial-gradient(ellipse at 50% 40%, black 40%, transparent 80%)",
-        }}
-      />
-      <div className="mg-spin-slow pointer-events-none absolute -bottom-28 -right-24 opacity-[0.07]">
-        <Image src="/mugis-mark.png" alt="" width={420} height={420} />
-      </div>
+    <aside aria-label="About the registry" className="hidden lg:sticky lg:top-0 lg:block lg:h-app lg:p-3">
+      <div className="auth-panel relative flex h-full overflow-hidden rounded-[28px]">
+        <div aria-hidden className="auth-grid pointer-events-none absolute inset-0" />
+        <div aria-hidden className="auth-spin pointer-events-none absolute -bottom-28 -right-24 opacity-[0.09]">
+          <Image src="/mugis-mark.png" alt="" width={390} height={390} />
+        </div>
 
-      <div className="relative z-10 flex flex-1 flex-col justify-center px-12 xl:px-16">
-        <p className="mb-4 inline-flex w-fit items-center gap-2 rounded-full bg-gold-400/15 px-3 py-1 text-[13px] font-bold text-gold-300">
-          Upper GI Cancer Registry
-        </p>
-        <h2 className="text-4xl font-bold leading-[1.08] tracking-tight text-white xl:text-5xl">
-          Every case,
-          <br />
-          every centre —
-          <br />
-          <span className="italic text-gold-400">one national record.</span>
-        </h2>
-        <p className="mt-4 max-w-sm text-sm leading-relaxed text-forest-100/70">
-          Structured capture for oesophageal, gastric and GIST cases —
-          replacing the logbook and the spreadsheet with one auditable registry.
-        </p>
+        <div className="relative flex min-w-0 flex-1 flex-col justify-center px-12 py-12 xl:px-16">
+          <h2 className="min-w-0 break-words text-3xl font-semibold leading-[1.1] tracking-tight [text-wrap:balance] xl:text-4xl">
+            Malaysian Upper GI
+            <span className="block text-gold-300">Cancer Registry</span>
+          </h2>
+          <p className="mt-5 max-w-md text-sm text-forest-100">
+            The national registry for oesophageal, gastric and GIST cases across MUGIS centres.
+          </p>
 
-        <div className="mg-float mt-10 w-full max-w-sm rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold-400/20 text-gold-300">
-              <Shield className="h-6 w-6" />
+          <dl className="mt-10 grid max-w-md grid-cols-2 gap-3">
+            <div className="auth-tile px-5 py-4">
+              <dt className="text-xs text-forest-100">Cancer types</dt>
+              <dd className="mt-1 text-3xl font-semibold tabular-nums">4</dd>
             </div>
-            <div className="min-w-0">
-              <p className="truncate font-semibold text-white">Confidential by design</p>
-              <p className="truncate text-xs text-forest-100/60">
-                You see only your own records
-              </p>
+            <div className="auth-tile px-5 py-4">
+              <dt className="text-xs text-forest-100">Centres</dt>
+              <dd className="mt-1 text-3xl font-semibold tabular-nums">{centres ?? "—"}</dd>
             </div>
-          </div>
+          </dl>
 
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[13px] text-forest-100/60">Cancer types</p>
-              <p className="mt-0.5 text-xl font-bold tabular-nums text-white">4</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[13px] text-forest-100/60">Centres</p>
-              <p className="mt-0.5 text-xl font-bold tabular-nums text-white">
-                {centres ?? "—"}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/10 p-3">
-            <Trail className="h-4 w-4 shrink-0 text-gold-300" />
-            <p className="text-[13px] leading-relaxed text-forest-100/70">
-              Every entry and edit is written to an immutable audit trail.
-            </p>
-          </div>
-
+          <ul className="auth-tile mt-3 grid max-w-md gap-4 px-5 py-5 text-xs">
+            <li className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-400/15 text-gold-300">
+                <Shield className="h-5 w-5" />
+              </span>
+              <span>Confidential. You see only your own records.</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-400/15 text-gold-300">
+                <Trail className="h-5 w-5" />
+              </span>
+              <span>Every entry and edit is kept in an audit trail.</span>
+            </li>
+          </ul>
         </div>
       </div>
-    </div>
+    </aside>
   );
 }
 
 /* ---- the frame every signed-out screen shares ------------------------- */
-export default function AuthFrame({ children }: { children: React.ReactNode }) {
+export default function AuthFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
+  // Menus (Select) are portalled to <body>, outside the wrapper below, so
+  // <html> carries the palette too while a signed-out screen is showing.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("auth-green");
+    return () => root.classList.remove("auth-green");
+  }, []);
+
   return (
-    <div className="min-h-app flex">
-      <div className="relative flex w-full flex-col overflow-hidden bg-cream lg:w-1/2">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-40 left-1/2 h-96 w-[34rem] -translate-x-1/2 rounded-full bg-forest-200/30 blur-[130px]" />
-          <div className="absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-gold-300/20 blur-[110px]" />
+    <div className="auth-green min-h-app bg-cream lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="relative flex min-h-app min-w-0 flex-col overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-32 -top-40 h-[26rem] w-[26rem] rounded-full bg-forest-200/45 blur-[120px]" />
+          <div className="absolute -bottom-40 -right-24 h-[22rem] w-[22rem] rounded-full bg-gold-300/30 blur-[120px]" />
         </div>
 
-        <div className="relative z-10 px-5 pt-6 sm:px-10">
-          <Link href="/">
+        <div className="relative px-5 pt-6 sm:px-10">
+          <Link href="/" className="inline-block">
             <Image
               src="/mugis-logo.png"
               alt="MUGIS — Malaysian Upper Gastrointestinal Surgical Society"
@@ -128,11 +105,13 @@ export default function AuthFrame({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <div className="relative z-10 flex flex-1 items-center justify-center px-5 py-8 sm:px-10">
-          <div className="mg-fade-up w-full max-w-md">{children}</div>
-        </div>
+        <main className="relative flex flex-1 items-center justify-center px-4 py-8 sm:px-10">
+          <div className={"w-full rounded-3xl border border-paper bg-paper/90 p-6 shadow-raised sm:p-9 " + (wide ? "max-w-xl" : "max-w-md")}>
+            {children}
+          </div>
+        </main>
 
-        <p className="relative z-10 px-5 pb-6 text-center text-[13px] text-soot/65 sm:px-10">
+        <p className="relative px-5 pb-6 text-center text-[13px] text-soot sm:px-10">
           © 2026 Malaysian Upper Gastrointestinal Surgical Society
         </p>
       </div>
@@ -164,7 +143,7 @@ export function FormNotice({ children }: { children: React.ReactNode }) {
 
 export function Spinner() {
   return (
-    <svg className="animate-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+    <svg aria-hidden className="animate-spin motion-reduce:animate-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
       <path d="M21 12a9 9 0 1 1-6.219-8.56" />
     </svg>
   );

@@ -115,7 +115,6 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
           placeholder={value.id_type === "mykad" ? "000000-00-0000" : "A12345678"} spellCheck={false}
           aria-invalid={!!idProblem} />
         {idProblem && <p className="mt-1 text-[13px] text-danger-600" role="alert">{idProblem}</p>}
-        {!idProblem && value.id_type === "mykad" && <p className="mt-1 text-[13px] text-soot/72">Date of birth and sex fill in from the number.</p>}
       </div>
       <div>
         <label className="label">Date of birth</label>

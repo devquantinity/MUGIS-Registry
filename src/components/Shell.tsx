@@ -207,7 +207,7 @@ const NAV: NavGroup[] = [
         icon: ic(ICONS.approvals),
         roles: ["admin", "head", "hod"],
       },
-      { href: "/admin/users", label: "Users", icon: ic(ICONS.users), roles: ["admin"] },
+      { href: "/admin/users", label: "Users", icon: ic(ICONS.users), roles: ["admin", "head", "hod"] },
       { href: "/admin/centres", label: "Centres", icon: ic(ICONS.centres), roles: ["admin"] },
       { href: "/admin/forms", label: "Cancer Forms", icon: ic(ICONS.episode), roles: ["admin"] },
       {

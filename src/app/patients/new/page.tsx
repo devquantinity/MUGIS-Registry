@@ -79,7 +79,7 @@ export default function NewPatientPage() {
 
   return (
     <div>
-      <PageHeader title="New patient" subtitle="Demography. Only the name and an identity number are required — the rest can be completed later." />
+      <PageHeader title="New patient" subtitle="" />
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <SectionTitle>Demography</SectionTitle>
