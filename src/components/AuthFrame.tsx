@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
 
-/* ---- right-hand panel: deep green, gold accents, a slow grid and mark -- */
+/* ---- right-hand panel: the sidebar brown, a slow grid and the mark ------ */
 function VisualPanel() {
   return (
     <aside aria-label="About the registry" className="hidden lg:sticky lg:top-0 lg:block lg:h-app lg:p-3">
@@ -34,12 +34,12 @@ export default function AuthFrame({ children, wide }: { children: React.ReactNod
   // <html> carries the palette too while a signed-out screen is showing.
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.add("auth-green");
-    return () => root.classList.remove("auth-green");
+    root.classList.add("auth-screen");
+    return () => root.classList.remove("auth-screen");
   }, []);
 
   return (
-    <div className="auth-green min-h-app bg-cream lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="auth-screen min-h-app bg-cream lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="relative flex min-h-app min-w-0 flex-col overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <div className="absolute -left-32 -top-40 h-[26rem] w-[26rem] rounded-full bg-forest-200/45 blur-[120px]" />
