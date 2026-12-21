@@ -239,6 +239,16 @@ export type ExportJob = {
   error_reason: string | null;
   created_at: string; ready_at: string | null; expires_at: string | null;
 };
+// logbook — counts only: no patient data
+export type LogbookRow = { label: string; method: string; sub: boolean; counts: number[]; total: number };
+export type LogbookBlock = { title: string; rows: LogbookRow[]; other: LogbookRow[] };
+export type LogbookPage = { centre_id: string; centre_name: string; blocks: LogbookBlock[] };
+export type Logbook = {
+  candidate: string; role: string; supervisor: string | null; from: string; to: string; period: string;
+  columns: string[]; pages: LogbookPage[];
+  skipped: { no_date: number; no_last_seen: number; no_role: number };
+};
+
 export type AdminExport = ExportJob & { user: { id: string; email: string; full_name: string | null }; downloads: number };
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
@@ -393,11 +403,23 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
  * usual JSON envelope. One refresh-and-retry on an expired token, as request
  * does — but not on a wrong authenticator code, which is also a 401.
  */
-export async function requestFile(path: string, body: unknown): Promise<{ blob: Blob; filename: string }> {
+export function requestFile(path: string, body: unknown): Promise<{ blob: Blob; filename: string }> {
+  return fileRequest("POST", path, body);
+}
+
+/** A file download by GET (query parameters, binary reply); as requestFile. */
+export function requestFileGet(path: string): Promise<{ blob: Blob; filename: string }> {
+  return fileRequest("GET", path);
+}
+
+async function fileRequest(method: "GET" | "POST", path: string, body?: unknown): Promise<{ blob: Blob; filename: string }> {
   const send = (access: string | null) => fetch(`${API_BASE}/api/v1${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(access ? { Authorization: `Bearer ${access}` } : {}) },
-    body: JSON.stringify(body),
+    method,
+    headers: {
+      ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+      ...(access ? { Authorization: `Bearer ${access}` } : {}),
+    },
+    ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
   });
   let res = await send(readTokens()?.access ?? null);
   if (!res.ok) {
@@ -529,6 +551,12 @@ export const api = {
   exportJob: (id: string) => request<ExportJob>("GET", `/exports/${id}`),
   /** Needs a fresh code from the authenticator app every time. */
   downloadExport: (id: string, code: string) => requestFile(`/exports/${id}/download`, { code }),
+  // logbook — the caller's own operations, counted from the records they own
+  logbook: (from: string, to: string) =>
+    request<Logbook>("GET", `/logbook${qs({ from, to })}`),
+  logbookFile: (from: string, to: string, format: "pdf" | "xlsx", year: string) =>
+    requestFileGet(`/logbook/file${qs({ from, to, format, ...(year ? { year } : {}) })}`),
+
   adminExports: (q: { page?: number; page_size?: number } = {}) =>
     request<{ items: AdminExport[]; page: Page }>("GET", `/admin/exports${qs(q)}`),
 
