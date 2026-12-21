@@ -3,29 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
-import { api } from "@/lib/api";
-
-/* ---- inline icons ---------------------------------------------------- */
-const Shield = ({ className = "" }: { className?: string }) => (
-  <svg aria-hidden className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.3-7.5 9.5-4.4-1.2-7.5-4.9-7.5-9.5V6L12 3Z" />
-    <path d="m9 12 2 2 4-4" />
-  </svg>
-);
-const Trail = ({ className = "" }: { className?: string }) => (
-  <svg aria-hidden className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 21a9 9 0 1 0-9-9" />
-    <path d="M3 3v4.5h4.5" />
-    <path d="M12 7.5V12l3 1.8" />
-  </svg>
-);
 
 /* ---- right-hand panel: deep green, gold accents, a slow grid and mark -- */
 function VisualPanel() {
-  const [centres, setCentres] = useState<number | null>(null);
-  useEffect(() => {
-    api.centres().then((c) => setCentres(c.length)).catch(() => setCentres(null));
-  }, []);
   return (
     <aside aria-label="About the registry" className="hidden lg:sticky lg:top-0 lg:block lg:h-app lg:p-3">
       <div className="auth-panel relative flex h-full overflow-hidden rounded-[28px]">
@@ -42,32 +22,6 @@ function VisualPanel() {
           <p className="mt-5 max-w-md text-sm text-forest-100">
             The national registry for oesophageal, gastric and GIST cases across MUGIS centres.
           </p>
-
-          <dl className="mt-10 grid max-w-md grid-cols-2 gap-3">
-            <div className="auth-tile px-5 py-4">
-              <dt className="text-xs text-forest-100">Cancer types</dt>
-              <dd className="mt-1 text-3xl font-semibold tabular-nums">4</dd>
-            </div>
-            <div className="auth-tile px-5 py-4">
-              <dt className="text-xs text-forest-100">Centres</dt>
-              <dd className="mt-1 text-3xl font-semibold tabular-nums">{centres ?? "—"}</dd>
-            </div>
-          </dl>
-
-          <ul className="auth-tile mt-3 grid max-w-md gap-4 px-5 py-5 text-xs">
-            <li className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-400/15 text-gold-300">
-                <Shield className="h-5 w-5" />
-              </span>
-              <span>Confidential. You see only your own records.</span>
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-400/15 text-gold-300">
-                <Trail className="h-5 w-5" />
-              </span>
-              <span>Every entry and edit is kept in an audit trail.</span>
-            </li>
-          </ul>
         </div>
       </div>
     </aside>

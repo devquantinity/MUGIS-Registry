@@ -239,12 +239,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .auth-grid, .auth-spin { animation: none; }
 }
-.auth-tile {
-  border: 1px solid rgb(var(--auth-on-panel) / 0.14);
-  background-color: rgb(var(--auth-on-panel) / 0.07);
-  border-radius: 18px;
-}
-
 /* Form controls on these screens: a little larger and softer. */
 .auth-green .input {
   border-radius: 12px;
