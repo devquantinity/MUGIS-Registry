@@ -85,7 +85,8 @@ function OwnLogbook() {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      // Revoking at once can cancel the download in some browsers (as on Data export).
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (e) {
       setError(errorText(e));
     } finally {
