@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Answers, FormDefinition, FormField, FormSection } from "@/lib/api";
 import {
   answerText, answersOf, firstIncomplete, lastAllowedDay, limitProblem, missingRequired, namedItems,
-  offeredOptions, progressOf, sectionDefaults, visibleKeys,
+  impliedAnswers, offeredOptions, progressOf, sectionDefaults, visibleKeys,
   type Draft, type DraftValue,
 } from "@/lib/episodeForm";
 import { Card, Modal, Progress } from "@/components/ui";
@@ -254,6 +254,14 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
     if (i >= 0) { setAll(false); setStep(i); }
     window.setTimeout(() => document.getElementById(`field-${error.key}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   }, [error, sections]);
+
+  // Fill in what the form implies: a select's default once it shows (e.g.
+  // staging laparoscopy "were you involved?" starts on Yes), and the answer
+  // to a newer gate question that keeps saved answers shown.
+  useEffect(() => {
+    if (readOnly) return;
+    for (const [k, v] of Object.entries(impliedAnswers(form, answers, vis, CCI_SECTION))) onChange(k, v);
+  }, [form, answers, vis, readOnly, onChange]);
 
   const cur = sections[Math.min(step, sections.length - 1)];
   const stat = (key: string) => progress.sections.find((p) => p.key === key) ?? { filled: 0, total: 0 };

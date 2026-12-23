@@ -219,6 +219,32 @@ export function sectionDefaults(s: FormSection, a: Answers, vis: Set<string>): D
   return out;
 }
 
+/**
+ * Answers the screen fills in by itself for shown, live, unanswered selects
+ * outside the CCI section (which has its own prompt):
+ *  - a question asked on a record that already holds answers it now gates
+ *    (e.g. "were you involved?" or "Has the surgical HPE come back?", added
+ *    after those answers were saved) takes the option that keeps them shown,
+ *    so they are not lost at the next save;
+ *  - otherwise the field's `default` (e.g. Yes, or the only live option).
+ * Returns at most one pass; filling a gate can show fields with defaults of
+ * their own, which the next pass fills.
+ */
+export function impliedAnswers(form: FormDefinition, a: Answers, vis: Set<string>, skipSection?: string): Draft {
+  const out: Draft = {};
+  for (const s of form.sections) {
+    if (s.retired || s.key === skipSection) continue;
+    for (const f of s.fields) {
+      if (f.type !== "select" || f.retired || !vis.has(f.key) || a[f.key] !== undefined) continue;
+      const live = (v: string) => (f.options ?? []).some((o) => o.value === v && !o.retired);
+      const keeps = fieldsOf(form).find((d) => d.show_if?.field === f.key && d.show_if.in?.some(live) && a[d.key] !== undefined);
+      const v = keeps?.show_if?.in?.find(live) ?? f.default;
+      if (v) out[f.key] = v;
+    }
+  }
+  return out;
+}
+
 /** Today in Malaysia (UTC+8, the registry's time zone) plus n days, as YYYY-MM-DD. */
 export function malaysiaDay(plusDays = 0): string {
   const t = new Date(Date.now() + 8 * 60 * 60 * 1000);
