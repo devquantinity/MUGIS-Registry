@@ -20,7 +20,8 @@ import {
   type AdminExport, type CancerType, type ExportFormat, type ExportJob, type FormSection,
 } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
-import { Badge, Card, Check, EmptyState, Field, Modal, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
+import { useRequired } from "@/lib/useRequired";
+import { Badge, Card, Check, EmptyState, Field, FieldError, Modal, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
 import { Select } from "@/components/Select";
 import { DatePicker } from "@/components/DatePicker";
 import OtpInput from "@/components/OtpInput";
@@ -153,11 +154,13 @@ function NewExport({ onQueued }: { onQueued: (j: ExportJob) => void }) {
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
   const dateError = from && to && from > to ? "The start date is after the end date." : null;
   const passwordError = usePassword && password.length > 0 && password.length < 8 ? "At least 8 characters." : null;
-  const invalid = !!dateError || (usePassword && password.length < 8) || (!allGroups && groups.length === 0);
+  const { tried, check } = useRequired();
+  const noGroups = !allGroups && groups.length === 0;
+  const invalid = !!dateError || (usePassword && password.length < 8) || noGroups;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (invalid || sending) return;
+    if (sending || !check(!invalid, e.currentTarget)) return;
     setSending(true);
     setError(null);
     try {
@@ -232,12 +235,12 @@ function NewExport({ onQueued }: { onQueued: (j: ExportJob) => void }) {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex items-center gap-2">
               <span className="w-10 shrink-0 text-[13px] text-soot/75">From</span>
-              <div className="min-w-0 flex-1"><DatePicker value={from} onChange={setFrom} placeholder="Any" /></div>
+              <div className="min-w-0 flex-1"><DatePicker value={from} onChange={setFrom} placeholder="Any" invalid={tried && !!dateError} /></div>
               {from && <ClearButton label="Clear start date" onClick={() => setFrom("")} />}
             </div>
             <div className="flex items-center gap-2">
               <span className="w-10 shrink-0 text-[13px] text-soot/75">To</span>
-              <div className="min-w-0 flex-1"><DatePicker value={to} onChange={setTo} placeholder="Any" /></div>
+              <div className="min-w-0 flex-1"><DatePicker value={to} onChange={setTo} placeholder="Any" invalid={tried && !!dateError} /></div>
               {to && <ClearButton label="Clear end date" onClick={() => setTo("")} />}
             </div>
           </div>
@@ -250,7 +253,9 @@ function NewExport({ onQueued }: { onQueued: (j: ExportJob) => void }) {
           <legend className="label">Parameter groups</legend>
           <Check label="All parameter groups" checked={allGroups} onChange={setAllGroups} />
           {!allGroups && (
-            <div className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 rounded-xl border border-ink/[0.07] p-3 sm:grid-cols-2">
+            <div data-invalid={(tried && noGroups) || undefined}
+              className={"mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 rounded-xl border p-3 sm:grid-cols-2 " +
+                (tried && noGroups ? "border-danger-600 ring-2 ring-danger-600/15" : "border-ink/[0.07]")}>
               {groupOptions.map((g) => (
                 <Check key={g.key} label={g.label} checked={groups.includes(g.key)}
                   onChange={(on) => setGroups((c) => toggle(c, g.key, on))} />
@@ -258,7 +263,7 @@ function NewExport({ onQueued }: { onQueued: (j: ExportJob) => void }) {
               {groupOptions.length === 0 && <p className="text-sm text-soot/72">Loading…</p>}
             </div>
           )}
-          {!allGroups && groups.length === 0 && <p className="mt-1 text-[13px] text-danger-700">Pick at least one group.</p>}
+          {noGroups && <p className="mt-1 text-[13px] text-danger-700">Pick at least one group.</p>}
           <p className="mt-1 text-[13px] text-soot/72">The record details (registry no., hospital, age, sex) are always included.</p>
         </fieldset>
 
@@ -271,12 +276,14 @@ function NewExport({ onQueued }: { onQueued: (j: ExportJob) => void }) {
               <div className="relative">
                 <input className="input w-full pr-16" type={showPassword ? "text" : "password"} value={password}
                   onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" maxLength={128}
-                  aria-label="File password" placeholder="8 characters or more" />
+                  aria-label="File password" placeholder="8 characters or more"
+                  aria-invalid={(tried && password.length < 8) || undefined} />
                 <button type="button" onClick={() => setShowPassword((v) => !v)}
                   className="absolute inset-y-0 right-2 my-auto h-9 rounded-lg px-2 text-[13px] font-semibold text-forest-600">
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
+              {tried && !password && <FieldError>Enter a password for the file.</FieldError>}
               {passwordError && <p className="mt-1 text-[13px] text-danger-700">{passwordError}</p>}
               {format === "csv" && (
                 <p className="mt-1 text-[13px] text-soot/72">A password-protected zip opens in 7-Zip or WinZip; the built-in Windows and Mac unzip may not open it.</p>
@@ -288,7 +295,7 @@ function NewExport({ onQueued }: { onQueued: (j: ExportJob) => void }) {
         {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
 
         <div className="flex justify-end">
-          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={invalid || sending}>
+          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={sending} aria-disabled={invalid || undefined}>
             {sending ? "Requesting…" : "Request export"}
           </button>
         </div>
@@ -379,11 +386,12 @@ function DownloadDialog({ job, onClose, onDone, onGone }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sent = useRef(false);
+  const { tried, check, reset } = useRequired();
 
-  useEffect(() => { if (job) { setCode(Array(6).fill("")); setError(null); sent.current = false; } }, [job]);
+  useEffect(() => { if (job) { setCode(Array(6).fill("")); setError(null); sent.current = false; reset(); } }, [job, reset]);
 
-  async function go(digits: string[]) {
-    if (!job || busy || sent.current) return;
+  async function go(digits: string[], from?: Element) {
+    if (!job || busy || sent.current || !check(digits.every((d) => d !== ""), from)) return;
     sent.current = true;
     setBusy(true);
     setError(null);
@@ -416,12 +424,12 @@ function DownloadDialog({ job, onClose, onDone, onGone }: {
         {job?.password_protected && " You will also need the file password to open it."}
       </p>
       <div className="mt-4">
-        <OtpInput code={code} onCode={setCode} disabled={busy} onComplete={go} />
+        <OtpInput code={code} onCode={setCode} disabled={busy} invalid={tried} onComplete={(d) => go(d)} />
       </div>
       {error && <p className="mt-3 rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onClose} className="btn-secondary">Cancel</button>
-        <button onClick={() => go(code)} className="btn-primary" disabled={busy || code.some((d) => d === "")}>
+        <button onClick={(e) => go(code, e.currentTarget)} className="btn-primary" disabled={busy} aria-disabled={code.some((d) => d === "") || undefined}>
           {busy ? "Downloading…" : "Download"}
         </button>
       </div>

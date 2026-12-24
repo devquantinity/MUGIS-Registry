@@ -5,7 +5,8 @@ import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
 import { api, errorText, type Centre } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
-import { Badge, Card, Modal, PageHeader, Stat, Table, Td, Th, Toast } from "@/components/ui";
+import { useRequired } from "@/lib/useRequired";
+import { Badge, Card, FieldError, Modal, PageHeader, Stat, Table, Td, Th, Toast } from "@/components/ui";
 
 type Form = { code: string; name: string; state: string };
 const emptyForm: Form = { code: "", name: "", state: "" };
@@ -145,22 +146,20 @@ function CentreForm({ target, onClose, onSaved }: {
   target: Centre | "new" | null; onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const [form, setForm] = useState<Form>(emptyForm);
+  const { tried, check, reset } = useRequired();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setError(null);
+    setError(null); reset();
     setForm(target && target !== "new" ? { code: target.code, name: target.name, state: target.state ?? "" } : emptyForm);
-  }, [target]);
+  }, [target, reset]);
 
   const isNew = target === "new";
   const codeOk = /^[A-Za-z0-9]{2,20}$/.test(form.code.trim());
 
-  async function save() {
-    if (!codeOk || !form.name.trim()) {
-      setError("Code must be 2–20 letters or numbers, and the name is required.");
-      return;
-    }
+  async function save(e: React.MouseEvent) {
+    if (!check(codeOk && !!form.name.trim(), e.currentTarget)) { setError(null); return; }
     setBusy(true); setError(null);
     const body = { code: form.code.trim(), name: form.name.trim(), state: form.state.trim() || undefined };
     try {
@@ -183,9 +182,13 @@ function CentreForm({ target, onClose, onSaved }: {
       <div className="grid grid-cols-1 gap-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[140px_1fr]">
           <div><label className="label">Code</label>
-            <input className="input uppercase" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="HKL" maxLength={20} /></div>
+            <input className="input uppercase" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="HKL" maxLength={20}
+              aria-label="Code" aria-invalid={(tried && !codeOk) || undefined} />
+            <FieldError>{tried && !codeOk && "2 to 20 letters or numbers."}</FieldError></div>
           <div><label className="label">Name</label>
-            <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Hospital Kuala Lumpur" /></div>
+            <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Hospital Kuala Lumpur"
+              aria-label="Name" aria-invalid={(tried && !form.name.trim()) || undefined} />
+            <FieldError>{tried && !form.name.trim() && "Enter the name."}</FieldError></div>
         </div>
         <div><label className="label">State</label>
           <input className="input" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} placeholder="WP Kuala Lumpur" /></div>

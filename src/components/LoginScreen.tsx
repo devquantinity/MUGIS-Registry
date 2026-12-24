@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, ApiError, errorText } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import AuthFrame, { FormError, FormNotice, Spinner } from "@/components/AuthFrame";
+import { useRequired } from "@/lib/useRequired";
+import { FieldError } from "@/components/ui";
 import OtpInput from "@/components/OtpInput";
 
 const emptyCode = () => Array.from({ length: 6 }, () => "");
@@ -33,6 +35,9 @@ export default function LoginScreen() {
   const [reason, setReason] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(endedBecause ? ENDED[endedBecause] ?? ENDED.invalid_token : null);
 
+  const { tried, check, reset } = useRequired();
+  const codeForm = useRef<HTMLFormElement>(null);
+
   function fail(e: unknown) {
     setError(errorText(e));
     setReason(e instanceof ApiError ? e.reason : null);
@@ -40,7 +45,7 @@ export default function LoginScreen() {
 
   async function submitAccount(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password || busy) return;
+    if (busy || !check(!!email.trim() && !!password, e.currentTarget)) return;
     setBusy(true); setError(null); setReason(null); setNotice(null);
     try {
       const res = await api.login(email.trim(), password);
@@ -59,7 +64,7 @@ export default function LoginScreen() {
   }
 
   async function verify(digits = code) {
-    if (busy || digits.some((d) => d === "")) return;
+    if (busy || !check(digits.every((d) => d !== ""), codeForm.current)) return;
     setBusy(true); setError(null); setReason(null);
     try {
       completeSignIn(await api.verify2fa(challenge, digits.join("")));
@@ -90,6 +95,7 @@ export default function LoginScreen() {
     setStep("account");
     setCode(emptyCode());
     setError(null); setReason(null);
+    reset();
   }
 
   return (
@@ -108,7 +114,9 @@ export default function LoginScreen() {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email" spellCheck={false} autoFocus
               placeholder="you@hospital.gov.my"
+              aria-invalid={(tried && !email.trim()) || undefined}
             />
+            <FieldError>{tried && !email.trim() && "Enter your email."}</FieldError>
           </div>
 
           <div className="mt-4">
@@ -122,7 +130,9 @@ export default function LoginScreen() {
               id="password" type="password" className="input" value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password" placeholder="••••••••••••"
+              aria-invalid={(tried && !password) || undefined}
             />
+            <FieldError>{tried && !password && "Enter your password."}</FieldError>
           </div>
 
           <FormError>
@@ -134,7 +144,7 @@ export default function LoginScreen() {
             )}
           </FormError>
 
-          <button type="submit" disabled={busy || !email.trim() || !password} className="btn-primary mt-6 w-full !py-2.5">
+          <button type="submit" disabled={busy} aria-disabled={!email.trim() || !password || undefined} className="btn-primary mt-6 w-full !py-2.5">
             {busy ? <><Spinner /> Signing in…</> : "Continue"}
           </button>
 
@@ -145,7 +155,7 @@ export default function LoginScreen() {
         </form>
       ) : (
         <form
-          key="code"
+          key="code" ref={codeForm}
           onSubmit={(e) => { e.preventDefault(); verify(); }}
         >
           <button
@@ -170,14 +180,14 @@ export default function LoginScreen() {
 
           <div className="mt-8">
             <OtpInput
-              code={code} onCode={setCode} disabled={busy}
+              code={code} onCode={setCode} disabled={busy} invalid={tried}
               onComplete={(d) => verify(d)}
             />
           </div>
 
           <FormError>{error}</FormError>
 
-          <button type="submit" disabled={busy || code.some((d) => d === "")} className="btn-primary mt-6 w-full !py-2.5">
+          <button type="submit" disabled={busy} aria-disabled={code.some((d) => d === "") || undefined} className="btn-primary mt-6 w-full !py-2.5">
             {busy ? <><Spinner /> Verifying…</> : "Verify and sign in"}
           </button>
 

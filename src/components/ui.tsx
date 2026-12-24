@@ -341,8 +341,15 @@ export function Check({ checked, onChange, label, hint, disabled, tone = "forest
   );
 }
 
-export function Field({ label, hint, children, required }: {
+/** What is wrong with the field above it. */
+export function FieldError({ children }: { children: React.ReactNode }) {
+  return children ? <p className="mt-1 text-[13px] font-medium text-danger-700">{children}</p> : null;
+}
+
+export function Field({ label, hint, children, required, error }: {
   label: string; hint?: string; children: React.ReactNode; required?: boolean;
+  /** Shown in place of the hint. */
+  error?: string | false | null;
 }) {
   return (
     <div>
@@ -351,7 +358,7 @@ export function Field({ label, hint, children, required }: {
         {required && <span className="text-danger-600">*</span>}
       </label>
       {children}
-      {hint && <p className="mt-1 text-[13px] text-soot/72">{hint}</p>}
+      {error ? <FieldError>{error}</FieldError> : hint && <p className="mt-1 text-[13px] text-soot/72">{hint}</p>}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { ETHNIC_OTHER, ETHNIC_VALUES, SEX_VALUES, STATE_VALUES } from "@/lib/api
 import { ageFrom, caretAfterFormat, formatMykad, isValidMykad, mykadIdentity, mykadProblem } from "@/lib/format";
 import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
+import { FieldError } from "@/components/ui";
 
 export type PatientFormValue = {
   full_name: string;
@@ -35,16 +36,29 @@ export function identityProblem(v: PatientFormValue): string | null {
   return s && !/^[A-Za-z0-9]{5,20}$/.test(s) ? "A passport number has 5 to 20 letters and digits." : null;
 }
 
+export type PatientProblems = { full_name?: string; id_number?: string };
+
+/** What still stops the form from being saved: the two required fields. */
+export function patientProblems(v: PatientFormValue): PatientProblems {
+  const out: PatientProblems = {};
+  if (!v.full_name.trim()) out.full_name = "Enter the full name.";
+  if (!v.id_number.trim()) out.id_number = v.id_type === "mykad" ? "Enter the MyKad number." : "Enter the passport number.";
+  else if (!identityComplete(v)) out.id_number = identityProblem(v) ?? "Enter the complete number.";
+  return out;
+}
+
 /**
  * The Demography group. Only full name and identity number are required;
  * the rest may be filled in later. A MyKad fills in date of birth and sex
  * (both stay editable).
  */
-export default function PatientForm({ value, onChange, lockIdentity }: {
+export default function PatientForm({ value, onChange, lockIdentity, problems }: {
   value: PatientFormValue;
   onChange: (v: PatientFormValue) => void;
   /** Hide the identity fields' auto-fill on edit until the user changes them. */
   lockIdentity?: boolean;
+  /** Required fields to point out, after an attempt to save. */
+  problems?: PatientProblems;
 }) {
   const set = <K extends keyof PatientFormValue>(k: K, v: PatientFormValue[K]) => onChange({ ...value, [k]: v });
 
@@ -91,7 +105,7 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
     });
   }
 
-  const idProblem = identityProblem(value);
+  const idProblem = identityProblem(value) ?? problems?.id_number;
   const age = value.date_of_birth ? ageFrom(value.date_of_birth) : null;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -100,7 +114,9 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
       <div className="sm:col-span-2">
         <label className="label">Full name <span className="text-danger-600">*</span></label>
         <input className="input" value={value.full_name} onChange={(e) => set("full_name", e.target.value)}
-          placeholder="As per identity document" maxLength={200} />
+          placeholder="As per identity document" maxLength={200} aria-label="Full name"
+          aria-invalid={!!problems?.full_name} />
+        <FieldError>{problems?.full_name}</FieldError>
       </div>
       <div>
         <label className="label">Identity document <span className="text-danger-600">*</span></label>
@@ -114,7 +130,7 @@ export default function PatientForm({ value, onChange, lockIdentity }: {
           inputMode={value.id_type === "mykad" ? "numeric" : "text"}
           placeholder={value.id_type === "mykad" ? "000000-00-0000" : "A12345678"} spellCheck={false}
           aria-invalid={!!idProblem} />
-        {idProblem && <p className="mt-1 text-[13px] text-danger-600" role="alert">{idProblem}</p>}
+        {idProblem && <p className="mt-1 text-[13px] font-medium text-danger-700" role="alert">{idProblem}</p>}
       </div>
       <div>
         <label className="label">Date of birth</label>

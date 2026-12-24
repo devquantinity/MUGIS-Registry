@@ -56,13 +56,15 @@ const Chevron = ({ left }: { left?: boolean }) => (
   </svg>
 );
 
-export function DatePicker({ value, onChange, max, disabled, placeholder = "Pick a date" }: {
+export function DatePicker({ value, onChange, max, disabled, placeholder = "Pick a date", invalid }: {
   value?: string | null;
   onChange: (iso: string) => void;
   /** ISO date; days after this are not selectable. */
   max?: string;
   disabled?: boolean;
   placeholder?: string;
+  /** Outline the field as missing or wrong. */
+  invalid?: boolean;
 }) {
   const sel = parseIso(value);
   const now = new Date();
@@ -170,6 +172,7 @@ export function DatePicker({ value, onChange, max, disabled, placeholder = "Pick
         ref={btnRef}
         type="button"
         disabled={disabled}
+        data-invalid={invalid || undefined}
         onClick={() => setOpen((o) => !o)}
         className={"input flex items-center gap-2 text-left " +
           (disabled ? "cursor-not-allowed opacity-60" : "")}

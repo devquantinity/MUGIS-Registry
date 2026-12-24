@@ -18,7 +18,8 @@ import {
   impliedAnswers, offeredOptions, progressOf, sectionDefaults, visibleKeys,
   type Draft, type DraftValue,
 } from "@/lib/episodeForm";
-import { Card, Modal, Progress } from "@/components/ui";
+import { showMissing } from "@/lib/useRequired";
+import { Card, FieldError, Modal, Progress } from "@/components/ui";
 import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 
@@ -36,10 +37,13 @@ const tick = (
     strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4.5 4.5L19 7" /></svg>
 );
 
-function FieldInput({ f, value, saved, onChange, disabled }: {
+function FieldInput({ f, value, saved, onChange, disabled, invalid }: {
   f: FormField; value: DraftValue | undefined; saved: Answers;
   onChange: (v: DraftValue) => void; disabled?: boolean;
+  /** Outline the field: a required answer is missing, or the answer was refused. */
+  invalid?: boolean;
 }) {
+  const bad = invalid || undefined;
   const current = value === undefined ? [] : Array.isArray(value) ? value : [value];
   const savedNow = saved[f.key];
   const keep = savedNow === undefined ? [] : Array.isArray(savedNow) ? savedNow : [String(savedNow)];
@@ -51,6 +55,7 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
         ariaLabel={f.label}
         value={typeof value === "string" ? value : ""}
         disabled={disabled}
+        invalid={invalid}
         onChange={(v) => onChange(v)}
         options={[
           { value: "", label: "— not recorded —" },
@@ -62,14 +67,14 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
   if (f.type === "multiselect") {
     const options = offeredOptions(f, keep);
     return (
-      <div className="flex flex-wrap gap-1.5 touch:gap-2" role="group" aria-label={f.label}>
+      <div className="flex flex-wrap gap-1.5 touch:gap-2" role="group" aria-label={f.label} data-invalid={bad}>
         {options.map((o) => {
           const on = current.includes(o.value);
           return (
             <button key={o.value} type="button" disabled={disabled} aria-pressed={on}
               onClick={() => onChange(on ? current.filter((x) => x !== o.value) : [...current, o.value])}
               className={"inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 touch:min-h-[44px] touch:px-3.5 touch:text-[14.5px] " +
-                (on ? "border-forest-500 bg-forest-50 text-forest-700" : "border-line bg-paper text-ink hover:border-forest-500/50")}>
+                (on ? "border-forest-500 bg-forest-50 text-forest-700" : (invalid ? "border-danger-600" : "border-line hover:border-forest-500/50") + " bg-paper text-ink")}>
               {on && tick}{o.label}{o.retired ? " (no longer offered)" : ""}
             </button>
           );
@@ -79,14 +84,14 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
   }
   if (f.type === "textarea") {
     return (
-      <textarea aria-label={f.label} className="input min-h-[72px] resize-y" value={typeof value === "string" ? value : ""} disabled={disabled}
+      <textarea aria-label={f.label} aria-invalid={bad} className="input min-h-[72px] resize-y" value={typeof value === "string" ? value : ""} disabled={disabled}
         maxLength={f.max_length ?? 500} onChange={(e) => onChange(e.target.value)} />
     );
   }
   if (f.type === "number") {
     return (
       <div className="relative">
-        <input type="number" inputMode="decimal" aria-label={f.label} className={"input " + (f.unit ? "pr-20" : "")}
+        <input type="number" inputMode="decimal" aria-label={f.label} aria-invalid={bad} className={"input " + (f.unit ? "pr-20" : "")}
           value={typeof value === "string" ? value : ""} disabled={disabled}
           min={f.min} max={f.max} step={f.integer ? 1 : "any"}
           onChange={(e) => onChange(e.target.value)} />
@@ -98,19 +103,20 @@ function FieldInput({ f, value, saved, onChange, disabled }: {
     // Date from the picker, time from the time box: "YYYY-MM-DDTHH:MM" once both are set.
     const [d = "", t = ""] = (typeof value === "string" ? value : "").split("T");
     const put = (date: string, time: string) => onChange(date || time ? `${date}T${time}` : "");
+    // With only one of the two filled in, the other is the one to point at.
     return (
       <div className="grid grid-cols-[minmax(0,1fr),9.25rem] gap-2">
-        <DatePicker value={d} max={lastAllowedDay(f)} disabled={disabled} onChange={(iso) => put(iso, t)} />
-        <input type="time" aria-label={`${f.label} — time`} className="input" value={t} disabled={disabled}
+        <DatePicker value={d} max={lastAllowedDay(f)} disabled={disabled} invalid={invalid && (!d || !!t)} onChange={(iso) => put(iso, t)} />
+        <input type="time" aria-label={`${f.label} — time`} aria-invalid={(invalid && (!t || !!d)) || undefined} className="input" value={t} disabled={disabled}
           onChange={(e) => put(d, e.target.value)} />
       </div>
     );
   }
   if (f.type === "date") {
     // The picker has its own clear (× on the field, and in the calendar).
-    return <DatePicker value={typeof value === "string" ? value : ""} max={lastAllowedDay(f)} disabled={disabled} onChange={(iso) => onChange(iso)} />;
+    return <DatePicker value={typeof value === "string" ? value : ""} max={lastAllowedDay(f)} disabled={disabled} invalid={invalid} onChange={(iso) => onChange(iso)} />;
   }
-  return <input type="text" aria-label={f.label} className="input" value={typeof value === "string" ? value : ""} disabled={disabled}
+  return <input type="text" aria-label={f.label} aria-invalid={bad} className="input" value={typeof value === "string" ? value : ""} disabled={disabled}
     maxLength={f.max_length ?? 500} onChange={(e) => onChange(e.target.value)} />;
 }
 
@@ -162,10 +168,12 @@ function columns(fields: FormField[]): FormField[][] {
   return out;
 }
 
-export function SectionFields({ section, draft, saved, answers, vis, onChange, readOnly, error }: {
+export function SectionFields({ section, draft, saved, answers, vis, onChange, readOnly, error, missing }: {
   section: FormSection; draft: Draft; saved: Answers; answers: Answers; vis: Set<string>;
   onChange: (key: string, v: DraftValue) => void; readOnly?: boolean;
   error?: { key: string; text: string } | null;
+  /** Required fields to point out as unanswered. */
+  missing?: FormField[];
 }) {
   const fields = shownFields(section, vis, saved);
   const idx = useMemo(() => new Map(section.fields.map((f) => [f.key, f])), [section]);
@@ -177,6 +185,7 @@ export function SectionFields({ section, draft, saved, answers, vis, onChange, r
       {columns(fields).map((col) => {
         const cell = (f: FormField) => {
           const retired = f.retired || section.retired;
+          const unanswered = !!missing?.some((m) => m.key === f.key);
           return (
             <div key={f.key} id={`field-${f.key}`}>
               <label className="label">{f.label}{f.required && !retired && <span className="text-danger-600"> *</span>}</label>
@@ -196,12 +205,15 @@ export function SectionFields({ section, draft, saved, answers, vis, onChange, r
                   )}
                 </p>
               ) : (
-                <FieldInput f={f} value={draft[f.key]} saved={saved} disabled={readOnly} onChange={(v) => onChange(f.key, v)} />
+                <FieldInput f={f} value={draft[f.key]} saved={saved} disabled={readOnly}
+                  invalid={unanswered || error?.key === f.key} onChange={(v) => onChange(f.key, v)} />
               )}
               {error?.key === f.key
-                ? <p className="mt-1 text-[13px] font-medium text-danger-700">{error.text}</p>
+                ? <FieldError>{error.text}</FieldError>
+                : unanswered
+                ? <FieldError>Answer this to continue.</FieldError>
                 : limitProblem(f, answers, idx)
-                  ? <p className="mt-1 text-[13px] font-medium text-danger-700">{limitProblem(f, answers, idx)}</p>
+                  ? <FieldError>{limitProblem(f, answers, idx)}</FieldError>
                   : hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
               {!retired && !readOnly && <NamedItemsWarning section={section} f={f} value={draft[f.key]} />}
             </div>
@@ -240,6 +252,10 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
   const [all, setAll] = useState(false);
   const [picking, setPicking] = useState(false); // phone: the section sheet
   const [ask, setAsk] = useState<number | null>(null); // index of the CCI section while its prompt is open
+  // Set when the user tries to go on without a required answer: the fields
+  // still unanswered are outlined until they are filled in.
+  const [tried, setTried] = useState(false);
+  const [askTried, setAskTried] = useState(false); // the same, in the CCI prompt
   const body = useRef<HTMLDivElement | null>(null);
 
   /** Phone: bring the section to the top, just under the two pinned bars. */
@@ -269,23 +285,31 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
   const blockAt = readOnly ? -1 : firstIncomplete(sections, answers, vis);
   const missingHere = readOnly || !cur ? [] : missingRequired(cur, answers, vis);
   const move = (i: number) => {
+    setTried(false);
     setStep(Math.max(0, Math.min(sections.length - 1, i)));
     // Desktop returns to the top, where the rail is. On a phone the top is the
     // page title and buttons — go to the section itself instead.
     if (wide()) window.scrollTo({ top: 0, behavior: "smooth" });
     else toSection();
   };
+  /** Open section `i` with its unanswered required fields outlined, at the first of them. */
+  const pointOut = (i: number) => { setStep(i); setTried(true); showMissing(body.current); };
   const go = (i: number) => {
     let to = Math.max(0, Math.min(sections.length - 1, i));
-    if (blockAt >= 0 && to > blockAt) to = blockAt; // stop at the unanswered required field
-    move(to);
+    const blocked = blockAt >= 0 && to > blockAt;
+    if (blocked) to = blockAt; // stop at the unanswered required field
     const s = sections[to];
-    if (!readOnly && s?.key === CCI_SECTION && to !== step && s.fields.every((f) => answers[f.key] === undefined)) setAsk(to);
+    const asks = !readOnly && s?.key === CCI_SECTION && to !== step && s.fields.every((f) => answers[f.key] === undefined);
+    if (blocked && !asks) { pointOut(to); return; }
+    move(to);
+    if (asks) { setAskTried(false); setAsk(to); }
   };
   const askSection = ask === null ? null : sections[ask];
   const askRequired = askSection ? askSection.fields.filter((f) => f.required && !f.retired && vis.has(f.key)) : [];
   // "No" says no CCI comorbidity, so free text naming one must go to the list instead.
-  const askNamed = askSection ? askRequired.some((f) => typeof draft[f.key] === "string" && namedItems(askSection, draft[f.key] as string).length > 0) : false;
+  const namesItem = (f: FormField) => !!askSection && typeof draft[f.key] === "string" && namedItems(askSection, draft[f.key] as string).length > 0;
+  const askNamed = askRequired.some(namesItem);
+  const askMissing = askRequired.filter((f) => answers[f.key] === undefined);
   /** Close the CCI prompt with the defaults filled in; "No" then moves on. */
   const answerAsk = (none: boolean) => {
     if (ask === null || !askSection) return;
@@ -383,7 +407,7 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
       </div>
 
       {/* scroll-margin: the header (when pinned) plus the section bar */}
-      <div ref={body} className="min-w-0 scroll-mt-[calc(var(--sticky-top)+5.25rem)] space-y-4">
+      <div ref={body} data-fields className="min-w-0 scroll-mt-[calc(var(--sticky-top)+5.25rem)] space-y-4">
         {all ? sections.map((s, i) => (
           <Card key={s.key}>
             <h3 className="mb-4 border-b border-line pb-2.5 font-display text-base font-bold text-ink">
@@ -402,7 +426,8 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
               </div>
               <span className="text-[13px] tabular-nums text-soot/72">{stat(cur.key).filled}/{stat(cur.key).total} recorded</span>
             </div>
-            <SectionFields section={cur} draft={draft} saved={saved} answers={answers} vis={vis} onChange={onChange} readOnly={readOnly} error={error} />
+            <SectionFields section={cur} draft={draft} saved={saved} answers={answers} vis={vis} onChange={onChange} readOnly={readOnly} error={error}
+              missing={tried ? missingHere : undefined} />
             {missingHere.length > 0 && step < sections.length - 1 && (
               <p role="status" className="mt-5 rounded-xl bg-danger-50 px-3 py-2 text-[13px] font-medium text-danger-700">
                 Answer {missingHere.map((f) => f.label).join(", ")} to continue.
@@ -411,7 +436,8 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
             <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-4">
               <button className="btn-secondary shrink-0" disabled={step === 0} onClick={() => go(step - 1)}>← Back</button>
               {step < sections.length - 1
-                ? <button className="btn-secondary min-w-0" disabled={missingHere.length > 0} onClick={() => go(step + 1)}><span className="min-w-0 break-words text-left leading-tight">{sections[step + 1].label}</span> →</button>
+                ? <button className="btn-secondary min-w-0" aria-disabled={missingHere.length > 0 || undefined}
+                    onClick={() => (missingHere.length > 0 ? pointOut(step) : go(step + 1))}><span className="min-w-0 break-words text-left leading-tight">{sections[step + 1].label}</span> →</button>
                 : <span className="text-xs font-semibold text-sage-700">Last section</span>}
             </div>
           </Card>
@@ -430,8 +456,10 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
             {askRequired.map((f) => (
               <div key={f.key}>
                 <label className="label">{f.label} <span className="text-danger-600">*</span></label>
-                <FieldInput f={f} value={draft[f.key]} saved={saved} onChange={(v) => onChange(f.key, v)} />
-                {hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
+                <FieldInput f={f} value={draft[f.key]} saved={saved} invalid={askTried && (askMissing.includes(f) || namesItem(f))} onChange={(v) => onChange(f.key, v)} />
+                {askTried && askMissing.includes(f)
+                  ? <FieldError>Answer this to continue.</FieldError>
+                  : hint(f) && <p className="mt-1 text-[13px] text-soot/72">{hint(f)}</p>}
                 {askSection && <NamedItemsWarning section={askSection} f={f} value={draft[f.key]} />}
               </div>
             ))}
@@ -439,11 +467,13 @@ export function EpisodeForm({ form, draft, saved, onChange, readOnly, error, foo
         )}
         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button type="button" className="btn-secondary !border-ink/10" onClick={() => answerAsk(false)}>Yes — fill in the list</button>
-          <button type="button" className="btn-primary" disabled={askNamed || askRequired.some((f) => answers[f.key] === undefined)}
-            onClick={() => answerAsk(true)}>No — continue</button>
+          <button type="button" className="btn-primary" aria-disabled={askNamed || askMissing.length > 0 || undefined}
+            onClick={(e) => {
+              if (askNamed || askMissing.length > 0) { setAskTried(true); showMissing(e.currentTarget); } else answerAsk(true);
+            }}>No — continue</button>
         </div>
-        {askRequired.some((f) => answers[f.key] === undefined) && (
-          <p className="mt-2 text-[12.5px] text-soot/72">Answer {askRequired.map((f) => f.label).join(", ")} first to continue with No.</p>
+        {askMissing.length > 0 && (
+          <p className="mt-2 text-[12.5px] text-soot/72">Answer {askMissing.map((f) => f.label).join(", ")} first to continue with No.</p>
         )}
       </Modal>
     </div>

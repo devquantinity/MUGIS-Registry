@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { CLINICAL, useSession } from "@/lib/session";
 import { api, ApiError, ETHNIC_OTHER, errorText, type PatientLookup } from "@/lib/api";
-import PatientForm, { emptyPatient, identityComplete, identityProblem, type PatientFormValue } from "@/components/PatientForm";
+import { useRequired } from "@/lib/useRequired";
+import PatientForm, { emptyPatient, identityComplete, patientProblems, type PatientFormValue } from "@/components/PatientForm";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { Select } from "@/components/Select";
 
@@ -16,6 +17,7 @@ export default function NewPatientPage() {
   const router = useRouter();
   const { session } = useSession();
   const [form, setForm] = useState<PatientFormValue>(emptyPatient);
+  const { tried, check } = useRequired();
   const [centreId, setCentreId] = useState(session?.centreId ?? "");
   const [lookup, setLookup] = useState<PatientLookup | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,14 +52,13 @@ export default function NewPatientPage() {
     );
   }
 
+  const problems = patientProblems(form);
   const blocked = lookup?.status === "visible" || lookup?.status === "exists";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!form.full_name.trim() || !form.id_number.trim()) { setError("Full name and identity number are required."); return; }
-    const idProblem = identityProblem(form);
-    if (idProblem || !identityComplete(form)) { setError(idProblem ?? "Enter a complete identity number."); return; }
+    if (!check(Object.keys(patientProblems(form)).length === 0, e.currentTarget)) { setError(null); return; }
     setBusy(true); setError(null);
     try {
       const p = await api.createPatient({
@@ -83,7 +84,7 @@ export default function NewPatientPage() {
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <SectionTitle>Demography</SectionTitle>
-          <PatientForm value={form} onChange={setForm} />
+          <PatientForm value={form} onChange={setForm} problems={tried ? problems : undefined} />
           {lookup && <Duplicate lookup={lookup} idType={form.id_type} idNumber={form.id_number} />}
           {error && !blocked && <p className="mt-4 rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-[13.5px] text-danger-700">{error}</p>}
         </Card>
@@ -100,7 +101,7 @@ export default function NewPatientPage() {
               The registry number is issued per centre, e.g. MUG-{centreOptions.find((c) => c.value === centreId)?.hint ?? session.centreCode}-000001.
             </p>
           </Card>
-          <button type="submit" disabled={busy || blocked} className="btn-primary w-full !py-2.5">
+          <button type="submit" disabled={busy || blocked} aria-disabled={Object.keys(problems).length > 0 || undefined} className="btn-primary w-full !py-2.5">
             {busy ? "Saving…" : "Register patient"}
           </button>
         </div>

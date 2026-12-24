@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type TwoFactorSetup } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useRequired } from "@/lib/useRequired";
 import AuthFrame, { FormError, Spinner } from "@/components/AuthFrame";
 import OtpInput from "@/components/OtpInput";
 import AuthenticatorAppsDialog from "@/components/AuthenticatorAppsDialog";
@@ -23,6 +24,8 @@ export default function EnrolTwoFactor() {
   const [error, setError] = useState<string | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
   const started = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const { tried, check } = useRequired();
 
   // Exactly once: each /2fa/setup call replaces the stored secret, so a
   // second call (React's dev double-effect) would leave the QR on screen
@@ -36,7 +39,7 @@ export default function EnrolTwoFactor() {
   }, []);
 
   async function confirm(digits = code) {
-    if (busy || digits.some((d) => d === "")) return;
+    if (busy || !setup || !check(digits.every((d) => d !== ""), form.current)) return;
     setBusy(true); setError(null);
     try {
       await api.enable2fa(digits.join(""));
@@ -51,7 +54,7 @@ export default function EnrolTwoFactor() {
 
   return (
     <AuthFrame>
-      <form onSubmit={(e) => { e.preventDefault(); confirm(); }} className="mg-pop">
+      <form ref={form} onSubmit={(e) => { e.preventDefault(); confirm(); }} className="mg-pop">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Set up two-factor authentication</h1>
         <p className="mt-1 text-sm text-soot/80">
           Every registry account needs an authenticator app on your phone. It shows a
@@ -79,7 +82,7 @@ export default function EnrolTwoFactor() {
           <li>
             <span className="font-semibold">3. Enter the 6-digit code</span> the app now shows for MUGIS Registry.
             <div className="mt-3">
-              <OtpInput code={code} onCode={setCode} disabled={busy || !setup} onComplete={(d) => confirm(d)} />
+              <OtpInput code={code} onCode={setCode} disabled={busy || !setup} invalid={tried} onComplete={(d) => confirm(d)} />
             </div>
           </li>
         </ol>
@@ -92,7 +95,7 @@ export default function EnrolTwoFactor() {
 
         <FormError>{error}</FormError>
 
-        <button type="submit" disabled={busy || !setup || code.some((d) => d === "")} className="btn-primary mt-6 w-full !py-2.5">
+        <button type="submit" disabled={busy || !setup} aria-disabled={code.some((d) => d === "") || undefined} className="btn-primary mt-6 w-full !py-2.5">
           {busy ? <><Spinner /> Confirming…</> : <>Confirm &amp; continue <span aria-hidden>→</span></>}
         </button>
 
