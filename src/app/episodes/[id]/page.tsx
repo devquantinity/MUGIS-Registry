@@ -11,9 +11,10 @@ import {
 } from "@/lib/api";
 import { answerError, answersOf, changesOf, draftFrom, fieldIndex, type Draft, type DraftValue } from "@/lib/episodeForm";
 import { fmtDateTime } from "@/lib/format";
+import { useRequired } from "@/lib/useRequired";
 import { EpisodeForm } from "@/components/EpisodeForm";
 import RemoveEpisodeDialog from "@/components/RemoveEpisodeDialog";
-import { Badge, Card, Modal, PageHeader } from "@/components/ui";
+import { Badge, Card, FieldError, Modal, PageHeader } from "@/components/ui";
 import { Select } from "@/components/Select";
 
 /**
@@ -253,6 +254,7 @@ function Retype({ episode, dirty, onClose, onDone }: {
 }) {
   const [types, setTypes] = useState<CancerType[] | null>(null);
   const [code, setCode] = useState("");
+  const { tried, check } = useRequired();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -260,7 +262,8 @@ function Retype({ episode, dirty, onClose, onDone }: {
     api.cancerTypes().then(setTypes).catch((e) => setError(errorText(e)));
   }, []);
 
-  async function submit() {
+  async function submit(e: React.MouseEvent) {
+    if (!check(!!code, e.currentTarget)) return;
     setBusy(true); setError(null);
     try {
       onDone(await api.updateEpisode(episode.id, { cancer_type: code }));
@@ -279,11 +282,13 @@ function Retype({ episode, dirty, onClose, onDone }: {
       </p>
       {dirty && <p className="mt-3 rounded-xl border border-gold-300/60 bg-gold-100/60 px-3 py-2 text-[13.5px] text-goldink/85">Save or discard your unsaved changes first.</p>}
       <label className="label mt-4">New cancer type</label>
-      <Select ariaLabel="New cancer type" value={code} onChange={setCode} options={options} placeholder={types ? "— choose —" : "Loading…"} />
+      <Select ariaLabel="New cancer type" value={code} onChange={setCode} options={options} placeholder={types ? "— choose —" : "Loading…"}
+        invalid={tried && !code} />
+      <FieldError>{tried && !code && "Choose the new cancer type."}</FieldError>
       {error && <p className="mt-3 text-[13.5px] text-danger-700">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-        <button className="btn-primary" onClick={submit} disabled={busy || !code || dirty}>{busy ? "Changing…" : "Change type"}</button>
+        <button className="btn-primary" onClick={submit} disabled={busy || dirty} aria-disabled={!code || undefined}>{busy ? "Changing…" : "Change type"}</button>
       </div>
     </Modal>
   );

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
 import { api, errorText } from "@/lib/api";
+import { useRequired } from "@/lib/useRequired";
 import { passwordProblems } from "@/components/AuthFrame";
 import ChangeAuthenticator from "@/components/ChangeAuthenticator";
-import { Badge, Card, Modal, PageHeader, Toast } from "@/components/ui";
+import { Badge, Card, FieldError, Modal, PageHeader, Toast } from "@/components/ui";
 
 export default function SecurityPage() {
   useTitle("Security & privacy");
@@ -78,9 +79,12 @@ function ChangePassword({ open, onClose, onDone }: { open: boolean; onClose: () 
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { tried, check, reset } = useRequired();
+  useEffect(() => { if (open) reset(); }, [open, reset]);
   const weak = next ? passwordProblems(next) : [];
 
-  async function save() {
+  async function save(e: React.MouseEvent) {
+    if (!check(!!current && !!next && !!confirm, e.currentTarget)) return;
     if (weak.length) { setError(`Your new password needs ${weak.join(", ")}.`); return; }
     if (next !== confirm) { setError("The two new passwords do not match."); return; }
     setBusy(true); setError(null);
@@ -97,15 +101,21 @@ function ChangePassword({ open, onClose, onDone }: { open: boolean; onClose: () 
     <Modal open={open} onClose={onClose} title="Change password">
       <div className="grid grid-cols-1 gap-3">
         <div><label className="label">Current password</label>
-          <input type="password" className="input" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" /></div>
+          <input type="password" className="input" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password"
+            aria-label="Current password" aria-invalid={(tried && !current) || undefined} />
+          <FieldError>{tried && !current && "Enter your current password."}</FieldError></div>
         <div><label className="label">New password</label>
-          <input type="password" className="input" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" /></div>
+          <input type="password" className="input" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password"
+            aria-label="New password" aria-invalid={(tried && !next) || undefined} />
+          <FieldError>{tried && !next && "Choose a new password."}</FieldError></div>
         <div><label className="label">Confirm new password</label>
-          <input type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></div>
+          <input type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password"
+            aria-label="Confirm new password" aria-invalid={(tried && !confirm) || undefined} />
+          <FieldError>{tried && !confirm && "Type the new password again."}</FieldError></div>
         <p className="text-[13px] text-soot/72">You will be signed out on every device and sign in again with the new password.</p>
         {error && <p className="text-[13px] text-danger-700">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button onClick={save} disabled={busy || !current || !next || !confirm} className="btn-primary whitespace-nowrap">Change password</button>
+          <button onClick={save} disabled={busy} aria-disabled={!current || !next || !confirm || undefined} className="btn-primary whitespace-nowrap">Change password</button>
           <button onClick={onClose} className="btn-secondary">Cancel</button>
         </div>
       </div>

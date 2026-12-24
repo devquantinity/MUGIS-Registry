@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, ApiError, errorText, type TwoFactorRebind } from "@/lib/api";
+import { useRequired } from "@/lib/useRequired";
 import { Modal } from "@/components/ui";
 import { FormError, Spinner } from "@/components/AuthFrame";
 import OtpInput from "@/components/OtpInput";
@@ -34,9 +35,11 @@ function Flow({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
   const [error, setError] = useState<string | null>(null);
   const [appsOpen, setAppsOpen] = useState(false);
   const step = rebind ? 2 : 1;
+  const form = useRef<HTMLFormElement>(null);
+  const { tried, check } = useRequired();
 
   async function submit(digits = code) {
-    if (busy || digits.some((d) => d === "")) return;
+    if (busy || !check(digits.every((d) => d !== ""), form.current)) return;
     setBusy(true); setError(null);
     try {
       if (!rebind) {
@@ -58,7 +61,7 @@ function Flow({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
   }
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="grid grid-cols-1 gap-3 text-sm text-ink">
+    <form ref={form} onSubmit={(e) => { e.preventDefault(); submit(); }} className="grid grid-cols-1 gap-3 text-sm text-ink">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-soot/60">Step {step} of 2</p>
 
       {step === 1 ? (
@@ -68,7 +71,7 @@ function Flow({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
             Enter the 6-digit code your current authenticator app shows for MUGIS Registry.
           </p>
           <div className="mt-3">
-            <OtpInput key="current" code={code} onCode={setCode} disabled={busy} onComplete={(d) => submit(d)} />
+            <OtpInput key="current" code={code} onCode={setCode} disabled={busy} invalid={tried} onComplete={(d) => submit(d)} />
           </div>
         </div>
       ) : (
@@ -84,7 +87,7 @@ function Flow({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
           <ScanAuthenticator setup={rebind} />
           <p className="mt-4 font-semibold">Enter the code from the new app</p>
           <div className="mt-2">
-            <OtpInput key="new" code={code} onCode={setCode} disabled={busy} onComplete={(d) => submit(d)} />
+            <OtpInput key="new" code={code} onCode={setCode} disabled={busy} invalid={tried} onComplete={(d) => submit(d)} />
           </div>
           <p className="mt-3 rounded-xl bg-cream px-3.5 py-2.5 text-[13px] leading-snug text-soot/85">
             Your current authenticator keeps working until you confirm. Afterwards only the new one
@@ -97,7 +100,7 @@ function Flow({ onClose, onDone }: { onClose: () => void; onDone: () => void }) 
       <FormError>{error}</FormError>
 
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy || code.some((d) => d === "")} className="btn-primary whitespace-nowrap">
+        <button type="submit" disabled={busy} aria-disabled={code.some((d) => d === "") || undefined} className="btn-primary whitespace-nowrap">
           {busy ? <><Spinner /> Checking…</> : step === 1 ? "Continue" : "Confirm new authenticator"}
         </button>
         <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>

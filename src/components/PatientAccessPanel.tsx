@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, API_ROLE_LABELS, ApiError, errorText, type AccessRequest } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
-import { Badge, Card, SectionTitle } from "@/components/ui";
+import { useRequired } from "@/lib/useRequired";
+import { Badge, Card, FieldError, SectionTitle } from "@/components/ui";
 
 export default function PatientAccessPanel({ patientId }: { patientId: string }) {
   const [items, setItems] = useState<AccessRequest[] | null>(null);
@@ -19,6 +20,8 @@ export default function PatientAccessPanel({ patientId }: { patientId: string })
   const [permission, setPermission] = useState<"view" | "edit">("view");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const { tried, check } = useRequired();
 
   const load = useCallback(() => {
     api.patientAccess(patientId)
@@ -35,7 +38,7 @@ export default function PatientAccessPanel({ patientId }: { patientId: string })
 
   async function share(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || busy) return;
+    if (busy || !check(!!email.trim(), e.currentTarget)) return;
     setBusy(true); setError(null);
     try {
       await api.sharePatientAccess(patientId, email.trim(), permission);
@@ -95,7 +98,8 @@ export default function PatientAccessPanel({ patientId }: { patientId: string })
       <form onSubmit={share} className="mt-4 grid grid-cols-1 gap-2" noValidate>
         <label className="label" htmlFor="share-email">Share with a colleague</label>
         <input id="share-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-          placeholder="colleague@hospital.gov.my" maxLength={254} />
+          placeholder="colleague@hospital.gov.my" maxLength={254} aria-invalid={(tried && !email.trim()) || undefined} />
+        <FieldError>{tried && !email.trim() && "Enter your colleague’s email."}</FieldError>
         <div className="flex flex-wrap items-center gap-3 text-[13.5px] text-ink">
           <label className="flex items-center gap-1.5 touch:min-h-[44px]">
             <input type="radio" name="share-permission" checked={permission === "view"} onChange={() => setPermission("view")} /> View
@@ -103,7 +107,7 @@ export default function PatientAccessPanel({ patientId }: { patientId: string })
           <label className="flex items-center gap-1.5 touch:min-h-[44px]">
             <input type="radio" name="share-permission" checked={permission === "edit"} onChange={() => setPermission("edit")} /> View and edit
           </label>
-          <button type="submit" className="btn-primary ml-auto" disabled={busy || !email.trim()}>{busy ? "Sharing…" : "Share"}</button>
+          <button type="submit" className="btn-primary ml-auto" disabled={busy} aria-disabled={!email.trim() || undefined}>{busy ? "Sharing…" : "Share"}</button>
         </div>
       </form>
       {error && <p className="mt-3 text-[13.5px] text-danger-700">{error}</p>}

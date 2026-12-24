@@ -8,7 +8,8 @@ import {
   type AdminUser, type ApiRole, type Centre, type Page, type StaffSummary, type UserStatus,
 } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
-import { Badge, Card, Modal, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
+import { useRequired } from "@/lib/useRequired";
+import { Badge, Card, FieldError, Modal, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
 import { Select } from "@/components/Select";
 
 const STATUS_LABEL: Record<UserStatus, string> = {
@@ -439,14 +440,15 @@ function InviteUser({ open, centres, roles, onClose, onInvited }: {
   const [form, setForm] = useState({ email: "", full_name: "", role: "CONSULTANT" as ApiRole, centre_id: "", supervisor_id: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { tried, check, reset } = useRequired();
   const consultants = useConsultants(form.role === "FELLOW" && form.centre_id ? [form.centre_id] : []);
 
   useEffect(() => {
-    if (open) { setError(null); setForm({ email: "", full_name: "", role: "CONSULTANT", centre_id: "", supervisor_id: "" }); }
-  }, [open]);
+    if (open) { setError(null); reset(); setForm({ email: "", full_name: "", role: "CONSULTANT", centre_id: "", supervisor_id: "" }); }
+  }, [open, reset]);
 
-  async function send() {
-    if (!form.email.trim() || !form.centre_id) { setError("Email and centre are required."); return; }
+  async function send(e: React.MouseEvent) {
+    if (!check(!!form.email.trim() && !!form.centre_id, e.currentTarget)) { setError(null); return; }
     setBusy(true); setError(null);
     try {
       await api.inviteUser({
@@ -467,7 +469,9 @@ function InviteUser({ open, centres, roles, onClose, onInvited }: {
         <div><label className="label">Full name</label>
           <input className="input" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Dr Nur Aisyah" /></div>
         <div><label className="label">Email</label>
-          <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@hospital.gov.my" /></div>
+          <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@hospital.gov.my"
+            aria-label="Email" aria-invalid={(tried && !form.email.trim()) || undefined} />
+          <FieldError>{tried && !form.email.trim() && "Enter the email."}</FieldError></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div><label className="label">Role</label>
             <Select ariaLabel="Role" value={form.role} onChange={(v) => setForm({ ...form, role: v as ApiRole, supervisor_id: "" })}
@@ -475,7 +479,9 @@ function InviteUser({ open, centres, roles, onClose, onInvited }: {
           <div><label className="label">Centre</label>
             <Select ariaLabel="Centre" value={form.centre_id} onChange={(v) => setForm({ ...form, centre_id: v, supervisor_id: "" })}
               placeholder="— choose —"
-              options={centres.filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name, hint: c.code }))} /></div>
+              options={centres.filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name, hint: c.code }))}
+              invalid={tried && !form.centre_id} />
+            <FieldError>{tried && !form.centre_id && "Choose the centre."}</FieldError></div>
         </div>
         {form.role === "HEAD_OF_SERVICE" && (
           <p className="text-[13px] text-soot/72">A Head of Service is added to every active centre; this one is their primary. Remove centres later under Manage.</p>

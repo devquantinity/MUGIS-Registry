@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
 import { api, errorText, loadErrorDictionary, type Logbook, type LogbookPage, type LogbookPatients, type LogbookRow } from "@/lib/api";
+import { useRequired } from "@/lib/useRequired";
 import { Card, EmptyState, Field, PageHeader, Table, Td, Th } from "@/components/ui";
 import { Select } from "@/components/Select";
 import { DatePicker } from "@/components/DatePicker";
@@ -62,6 +63,8 @@ function OwnLogbook() {
   const [busy, setBusy] = useState<"show" | "pdf" | "xlsx" | null>(null);
 
   const badRange = !from || !to || from > to;
+  const wrongOrder = !!from && !!to && from > to;
+  const { tried, check } = useRequired();
 
   /** Counts the period; false when that failed. */
   const show = useCallback(async (f: string, t: string): Promise<boolean> => {
@@ -118,25 +121,25 @@ function OwnLogbook() {
       <Card className="mb-5">
         <form
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
-          onSubmit={(e) => { e.preventDefault(); if (!badRange) show(from, to); }}
+          onSubmit={(e) => { e.preventDefault(); if (check(!badRange, e.currentTarget)) show(from, to); }}
         >
           <Field label="From">
-            <DatePicker value={from} onChange={setFrom} />
+            <DatePicker value={from} onChange={setFrom} invalid={tried && (!from || wrongOrder)} />
           </Field>
           <Field label="To">
-            <DatePicker value={to} onChange={setTo} />
+            <DatePicker value={to} onChange={setTo} invalid={tried && (!to || wrongOrder)} />
           </Field>
           <Field label="Year of training" hint="Printed on the PDF and Excel only.">
             <Select<Year> value={year} onChange={setYear} options={YEARS} ariaLabel="Year of training" />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn-primary" disabled={badRange || busy !== null}>
+            <button type="submit" className="btn-primary" disabled={busy !== null} aria-disabled={badRange || undefined}>
               {busy === "show" ? "Counting…" : "Show"}
             </button>
-            <button type="button" className="btn-secondary" disabled={badRange || busy !== null} onClick={() => download("pdf")}>
+            <button type="button" className="btn-secondary" disabled={busy !== null} aria-disabled={badRange || undefined} onClick={(e) => { if (check(!badRange, e.currentTarget)) download("pdf"); }}>
               {busy === "pdf" ? "Preparing…" : "Download PDF"}
             </button>
-            <button type="button" className="btn-secondary" disabled={badRange || busy !== null} onClick={() => download("xlsx")}>
+            <button type="button" className="btn-secondary" disabled={busy !== null} aria-disabled={badRange || undefined} onClick={(e) => { if (check(!badRange, e.currentTarget)) download("xlsx"); }}>
               {busy === "xlsx" ? "Preparing…" : "Download Excel"}
             </button>
           </div>

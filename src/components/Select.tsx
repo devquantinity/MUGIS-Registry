@@ -77,6 +77,7 @@ export function Select<T extends string = string>({
   id,
   ariaLabel,
   menuWidth,
+  invalid,
 }: {
   value: T | "";
   onChange: (value: T) => void;
@@ -94,6 +95,8 @@ export function Select<T extends string = string>({
   ariaLabel?: string;
   /** Minimum panel width; defaults to the wider of the trigger and 200px. */
   menuWidth?: number;
+  /** Outline the field as missing or wrong. */
+  invalid?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -257,6 +260,7 @@ export function Select<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
+        data-invalid={invalid || undefined}
         onClick={() => (disabled ? null : setOpen((o) => !o))}
         onKeyDown={onTriggerKey}
         className={

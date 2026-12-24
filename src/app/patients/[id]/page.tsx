@@ -8,11 +8,12 @@ import { CLINICAL, useSession } from "@/lib/session";
 import { api, ApiError, ETHNIC_OTHER, errorText, type CancerType, type EpisodeSummary, type Patient, type PatientInput } from "@/lib/api";
 import { ACCESS_LABEL } from "@/lib/patientAccess";
 import { fmtDate, fmtDateTime, formatMykad } from "@/lib/format";
-import PatientForm, { identityComplete, identityProblem, type PatientFormValue } from "@/components/PatientForm";
+import { useRequired } from "@/lib/useRequired";
+import PatientForm, { patientProblems, type PatientFormValue, type PatientProblems } from "@/components/PatientForm";
 import PatientAccessPanel from "@/components/PatientAccessPanel";
 import PatientQRCard from "@/components/PatientQRCard";
 import RemoveEpisodeDialog from "@/components/RemoveEpisodeDialog";
-import { Badge, Card, Modal, PageHeader, Progress, SectionTitle } from "@/components/ui";
+import { Badge, Card, FieldError, Modal, PageHeader, Progress, SectionTitle } from "@/components/ui";
 import { Select } from "@/components/Select";
 
 function toForm(p: Patient): PatientFormValue {
@@ -47,6 +48,7 @@ export default function PatientPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<PatientFormValue | null>(null);
+  const required = useRequired();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -103,6 +105,7 @@ export default function PatientPage() {
   function startEdit() {
     setForm(toForm(patient!));
     setSaveError(null);
+    required.reset();
     setEditing(true);
     // On phones the cancer records come first, so the form opens below the fold: bring it into view.
     requestAnimationFrame(() => {
@@ -115,16 +118,22 @@ export default function PatientPage() {
     });
   }
 
+  /** Only what was changed is checked: an older record may hold a number today's rules refuse. */
+  function editProblems(f: PatientFormValue): PatientProblems {
+    const body = changes(toForm(patient!), f);
+    const all = patientProblems(f);
+    return {
+      ...(body.full_name !== undefined && all.full_name ? { full_name: all.full_name } : {}),
+      ...(body.id_number !== undefined && all.id_number ? { id_number: all.id_number } : {}),
+    };
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form || saving) return;
     const body = changes(toForm(patient!), form);
     if (Object.keys(body).length === 0) { setEditing(false); return; }
-    if (body.full_name === "" || body.id_number === "") { setSaveError("Full name and identity number are required."); return; }
-    if (body.id_number !== undefined) {
-      const idProblem = identityProblem(form);
-      if (idProblem || !identityComplete(form)) { setSaveError(idProblem ?? "Enter a complete identity number."); return; }
-    }
+    if (!required.check(Object.keys(editProblems(form)).length === 0, e.currentTarget)) { setSaveError(null); return; }
     setSaving(true); setSaveError(null);
     try {
       setPatient(await api.updatePatient(patient!.id, body));
@@ -165,7 +174,7 @@ export default function PatientPage() {
           <SectionTitle right={<Badge tone={badge.tone}>{badge.text}</Badge>}>Demography</SectionTitle>
           {editing && form ? (
             <form onSubmit={save}>
-              <PatientForm value={form} onChange={setForm} lockIdentity />
+              <PatientForm value={form} onChange={setForm} lockIdentity problems={required.tried ? editProblems(form) : undefined} />
               {saveError && <p className="mt-4 rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-[13.5px] text-danger-700">{saveError}</p>}
               <div className="mt-4 flex justify-end gap-2">
                 <button type="button" className="btn-ghost" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
@@ -288,6 +297,7 @@ function OpenEpisode({ patientId, onClose }: { patientId: string; onClose: () =>
   const router = useRouter();
   const [types, setTypes] = useState<CancerType[] | null>(null);
   const [code, setCode] = useState("");
+  const { tried, check } = useRequired();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -295,7 +305,8 @@ function OpenEpisode({ patientId, onClose }: { patientId: string; onClose: () =>
     api.cancerTypes().then(setTypes).catch((e) => setError(errorText(e)));
   }, []);
 
-  async function open() {
+  async function open(e: React.MouseEvent) {
+    if (!check(!!code, e.currentTarget)) return;
     setBusy(true); setError(null);
     try {
       const ep = await api.createEpisode(patientId, code);
@@ -312,11 +323,12 @@ function OpenEpisode({ patientId, onClose }: { patientId: string; onClose: () =>
       <label className="label mt-4">Suspected cancer type</label>
       <Select ariaLabel="Suspected cancer type" value={code} onChange={setCode}
         placeholder={types ? "— choose —" : "Loading…"}
-        options={(types ?? []).map((t) => ({ value: t.code, label: t.name }))} />
+        options={(types ?? []).map((t) => ({ value: t.code, label: t.name }))} invalid={tried && !code} />
+      <FieldError>{tried && !code && "Choose the suspected cancer type."}</FieldError>
       {error && <p className="mt-3 text-[13.5px] text-danger-700">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-        <button className="btn-primary" onClick={open} disabled={busy || !code}>{busy ? "Opening…" : "Open record"}</button>
+        <button className="btn-primary" onClick={open} disabled={busy} aria-disabled={!code || undefined}>{busy ? "Opening…" : "Open record"}</button>
       </div>
     </Modal>
   );

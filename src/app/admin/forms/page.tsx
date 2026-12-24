@@ -9,7 +9,8 @@ import {
 } from "@/lib/api";
 import { fieldsOf } from "@/lib/episodeForm";
 import { fmtDateTime } from "@/lib/format";
-import { Badge, Card, Check, Modal, PageHeader } from "@/components/ui";
+import { useRequired } from "@/lib/useRequired";
+import { Badge, Card, Check, FieldError, Modal, PageHeader } from "@/components/ui";
 import { Select } from "@/components/Select";
 
 const TYPE_LABEL: Record<FieldType, string> = {
@@ -226,9 +227,11 @@ function FieldEditor({ field, isNew, savedOptions, onChange, onRemove }: {
   const [newOpt, setNewOpt] = useState("");
   const choice = field.type === "select" || field.type === "multiselect";
   const values = new Set((field.options ?? []).map((o) => o.value));
-  const addOption = () => {
+  const option = useRequired();
+  const optionProblem = !newOpt.trim() ? "Type the new choice first." : values.has(newOpt.trim()) ? "This choice is already in the list." : "";
+  const addOption = (from: Element) => {
     const v = newOpt.trim();
-    if (!v || values.has(v)) return;
+    if (!option.check(!optionProblem, from)) return;
     onChange((f) => { f.options = [...(f.options ?? []), { value: v, label: v }]; });
     setNewOpt("");
   };
@@ -274,11 +277,13 @@ function FieldEditor({ field, isNew, savedOptions, onChange, onRemove }: {
               );
             })}
           </div>
-          <div className="mt-2 flex max-w-sm gap-2">
+          <div className="mt-2 flex max-w-sm gap-2" data-fields>
             <input className="input !py-1.5 text-[13px] touch:text-base" placeholder="New choice" value={newOpt}
-              onChange={(e) => setNewOpt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOption(); } }} />
-            <button className="btn-secondary !py-1.5 text-[13px]" disabled={!newOpt.trim() || values.has(newOpt.trim())} onClick={addOption}>Add</button>
+              onChange={(e) => setNewOpt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOption(e.currentTarget); } }}
+              aria-label="New choice" aria-invalid={(option.tried && !!optionProblem) || undefined} />
+            <button className="btn-secondary !py-1.5 text-[13px]" aria-disabled={!!optionProblem || undefined} onClick={(e) => addOption(e.currentTarget)}>Add</button>
           </div>
+          <FieldError>{option.tried && optionProblem}</FieldError>
         </div>
       )}
     </div>
@@ -290,16 +295,19 @@ function AddSection({ taken, onAdd, onClose }: {
 }) {
   const [label, setLabel] = useState("");
   const key = slug(label);
-  const bad = !label.trim() ? "" : taken.has(key) ? "A section with this name already exists." : "";
+  const { tried, check } = useRequired();
+  const bad = !label.trim() ? (tried ? "Enter the section title." : "") : taken.has(key) ? "A section with this name already exists." : "";
   return (
     <Modal open onClose={onClose} title="Add section">
       <label className="label">Section title</label>
-      <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} autoFocus />
+      <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} autoFocus
+        aria-label="Section title" aria-invalid={(tried && !!bad) || undefined} />
       <p className="mt-1 text-[13px] text-soot/72">Add its fields after creating it. It needs at least one before saving.</p>
       {bad && <p className="mt-2 text-[13.5px] text-danger-700">{bad}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-ghost" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" disabled={!label.trim() || !!bad} onClick={() => onAdd({ key, label: label.trim(), fields: [] })}>Add section</button>
+        <button className="btn-primary" aria-disabled={!label.trim() || !!bad || undefined}
+          onClick={(e) => { if (check(!!label.trim() && !bad, e.currentTarget)) onAdd({ key, label: label.trim(), fields: [] }); }}>Add section</button>
       </div>
     </Modal>
   );
@@ -321,13 +329,19 @@ function AddField({ taken, earlier, onAdd, onClose }: {
   const choice = type === "select" || type === "multiselect";
   const opts = [...new Set(options.split("\n").map((o) => o.trim()).filter(Boolean))];
   const controller = earlier.find((f) => f.key === cond);
-  const problem = !label.trim() ? "Give the field a label."
+  const { tried, check } = useRequired();
+  const noLabel = !label.trim();
+  const badKey = !KEY_RE.test(k) || taken.has(k);
+  const noOptions = choice && opts.length === 0;
+  const noAnswers = !!cond && condValues.length === 0;
+  const problem = noLabel ? "Give the field a label."
     : !KEY_RE.test(k) ? "The key must start with a letter and use lower-case letters, digits and _."
     : taken.has(k) ? "Another field already uses this key."
-    : choice && opts.length === 0 ? "Add at least one choice."
-    : cond && condValues.length === 0 ? "Pick the answers that show this field." : "";
+    : noOptions ? "Add at least one choice."
+    : noAnswers ? "Pick the answers that show this field." : "";
 
-  function add() {
+  function add(e: React.MouseEvent) {
+    if (!check(!problem, e.currentTarget)) return;
     const f: FormField = { key: k, label: label.trim(), type };
     if (choice) f.options = opts.map((o) => ({ value: o, label: o }));
     if (type === "number" && unit.trim()) f.unit = unit.trim();
@@ -341,11 +355,13 @@ function AddField({ taken, earlier, onAdd, onClose }: {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label">Label</label>
-          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} autoFocus />
+          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} autoFocus
+            aria-label="Label" aria-invalid={(tried && noLabel) || undefined} />
         </div>
         <div>
           <label className="label">Key (permanent)</label>
-          <input className="input font-mono text-[13px] touch:text-base" value={k} onChange={(e) => { setKey(e.target.value); setKeyTouched(true); }} />
+          <input className="input font-mono text-[13px] touch:text-base" value={k} onChange={(e) => { setKey(e.target.value); setKeyTouched(true); }}
+            aria-label="Key" aria-invalid={(tried && !noLabel && badKey) || undefined} />
         </div>
         <div>
           <label className="label">Type</label>
@@ -361,7 +377,8 @@ function AddField({ taken, earlier, onAdd, onClose }: {
         {choice && (
           <div className="sm:col-span-2">
             <label className="label">Choices, one per line</label>
-            <textarea className="input min-h-[96px]" value={options} onChange={(e) => setOptions(e.target.value)} />
+            <textarea className="input min-h-[96px]" value={options} onChange={(e) => setOptions(e.target.value)}
+              aria-label="Choices" aria-invalid={(tried && noOptions) || undefined} />
           </div>
         )}
         <div className="sm:col-span-2">
@@ -369,7 +386,8 @@ function AddField({ taken, earlier, onAdd, onClose }: {
           <Select ariaLabel="Condition field" value={cond} onChange={(v) => { setCond(v); setCondValues([]); }}
             options={[{ value: "", label: "Always shown" }, ...controllers.map((f) => ({ value: f.key, label: f.label }))]} />
           {controller && (
-            <div className="mt-2 flex flex-wrap gap-3">
+            <div data-invalid={(tried && noAnswers) || undefined}
+              className={"mt-2 flex flex-wrap gap-3 " + (tried && noAnswers ? "rounded-xl border border-danger-600 p-2 ring-2 ring-danger-600/15" : "")}>
               {(controller.options ?? []).filter((o) => !o.retired).map((o) => (
                 <Check key={o.value} checked={condValues.includes(o.value)} label={<span className="text-[13px]">{o.label}</span>}
                   onChange={(on) => setCondValues((v) => (on ? [...v, o.value] : v.filter((x) => x !== o.value)))} />
@@ -378,10 +396,10 @@ function AddField({ taken, earlier, onAdd, onClose }: {
           )}
         </div>
       </div>
-      {problem && label && <p className="mt-3 text-[13.5px] text-danger-700">{problem}</p>}
+      {problem && (label || tried) && <p className="mt-3 text-[13.5px] text-danger-700">{problem}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn-ghost" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" disabled={!!problem} onClick={add}>Add field</button>
+        <button className="btn-primary" aria-disabled={!!problem || undefined} onClick={add}>Add field</button>
       </div>
     </Modal>
   );
@@ -401,10 +419,11 @@ function RecordLimit() {
   }, []);
 
   const n = Number(value);
-  const valid = Number.isInteger(n) && n >= 1 && n <= 20;
+  const valid = value !== "" && Number.isInteger(n) && n >= 1 && n <= 20;
+  const { tried, check } = useRequired();
 
-  async function save() {
-    if (!valid || busy) return;
+  async function save(e: React.MouseEvent) {
+    if (busy || !check(valid, e.currentTarget)) return;
     setBusy(true); setMsg(null);
     try {
       const s = await api.updateRegistrySettings({ max_cancer_records_per_patient: n });
@@ -423,17 +442,18 @@ function RecordLimit() {
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <div>
           <label className="label" htmlFor="record-limit">Cancer records per patient</label>
-          <div className="flex gap-2">
+          <div className="flex gap-2" data-fields>
             <input id="record-limit" className="input !w-24" type="number" min={1} max={20} value={value}
-              onChange={(e) => { setValue(e.target.value); setMsg(null); }} disabled={saved === null} />
-            <button className="btn-primary" onClick={save} disabled={busy || !valid || n === saved}>{busy ? "Saving…" : "Save"}</button>
+              onChange={(e) => { setValue(e.target.value); setMsg(null); }} disabled={saved === null}
+              aria-invalid={(tried && !valid) || undefined} />
+            <button className="btn-primary" onClick={save} disabled={busy || saved === null || (valid && n === saved)} aria-disabled={!valid || undefined}>{busy ? "Saving…" : "Save"}</button>
           </div>
         </div>
         <p className="min-w-0 grow basis-64 text-[13px] text-soot/80">
           The most cancer records one patient can have (1–20). Lowering it keeps records that already exist; it only stops new ones.
         </p>
       </div>
-      {!valid && value !== "" && <p className="mt-2 text-[13px] text-danger-700">Enter a whole number from 1 to 20.</p>}
+      {!valid && (tried || value !== "") && saved !== null && <p className="mt-2 text-[13px] text-danger-700">Enter a whole number from 1 to 20.</p>}
       {msg && <p className={`mt-2 text-[13px] ${msg.ok ? "text-sage-700" : "text-danger-700"}`}>{msg.text}</p>}
     </Card>
   );

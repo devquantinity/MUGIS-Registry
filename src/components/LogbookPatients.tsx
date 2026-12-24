@@ -13,6 +13,7 @@
 import React, { useEffect, useState } from "react";
 import { api, errorText, type LogbookEntry, type LogbookPatient, type LogbookPatients, type Patient } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
+import { useRequired } from "@/lib/useRequired";
 import { Field, Modal, Table, Td, Th, Toast, type ToastData } from "@/components/ui";
 import { Select, opts } from "@/components/Select";
 import { DatePicker } from "@/components/DatePicker";
@@ -204,6 +205,7 @@ function EntryDialog({ data, editing, onClose, onDone }: {
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { tried, check } = useRequired();
 
   const group = data.choices.find((g) => g.category === category) ?? data.choices[0];
   const choice = group.procedures.find((p) => p.name === procedure);
@@ -222,7 +224,7 @@ function EntryDialog({ data, editing, onClose, onDone }: {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!complete || !who || busy) return;
+    if (busy || !check(complete, e.currentTarget) || !who) return;
     setBusy("save"); setError(null);
     const body = { category, procedure, specify: choice?.specify ? specify.trim() : "", method, date, role };
     try {
@@ -278,25 +280,27 @@ function EntryDialog({ data, editing, onClose, onDone }: {
             </div>
           </Field>
 
-          <Field label="Procedure" required>
-            <Select value={procedure} onChange={pickProcedure} options={opts(group.procedures.map((p) => p.name))} ariaLabel="Procedure" />
+          <Field label="Procedure" required error={tried && !choice && "Choose the procedure."}>
+            <Select value={procedure} onChange={pickProcedure} options={opts(group.procedures.map((p) => p.name))} ariaLabel="Procedure" invalid={tried && !choice} />
           </Field>
           {choice?.specify && (
-            <Field label="Specify the procedure" required hint="Shown to you only. The PDF and Excel say “Others”.">
-              <input className="input" value={specify} maxLength={200} onChange={(e) => setSpecify(e.target.value)} aria-label="Specify the procedure" />
+            <Field label="Specify the procedure" required hint="Shown to you only. The PDF and Excel say “Others”."
+              error={tried && !specify.trim() && "Type the name of the procedure."}>
+              <input className="input" value={specify} maxLength={200} onChange={(e) => setSpecify(e.target.value)} aria-label="Specify the procedure"
+                aria-invalid={(tried && !specify.trim()) || undefined} />
             </Field>
           )}
           {methods.length > 0 && (
-            <Field label="Method" required>
-              <Select value={method} onChange={setMethod} options={opts(methods)} ariaLabel="Method" />
+            <Field label="Method" required error={tried && !method && "Choose the method."}>
+              <Select value={method} onChange={setMethod} options={opts(methods)} ariaLabel="Method" invalid={tried && !method} />
             </Field>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Date of operation" required>
-              <DatePicker value={date} onChange={setDate} max={isoToday()} />
+            <Field label="Date of operation" required error={tried && !date && "Pick the date."}>
+              <DatePicker value={date} onChange={setDate} max={isoToday()} invalid={tried && !date} />
             </Field>
-            <Field label="Role" required>
-              <Select value={role} onChange={setRole} options={opts(data.roles)} ariaLabel="Role" />
+            <Field label="Role" required error={tried && !role && "Choose your role."}>
+              <Select value={role} onChange={setRole} options={opts(data.roles)} ariaLabel="Role" invalid={tried && !role} />
             </Field>
           </div>
 
@@ -320,7 +324,7 @@ function EntryDialog({ data, editing, onClose, onDone }: {
                 </button>
               )}
               <button type="button" className="btn-ghost" onClick={onClose} disabled={busy !== null}>Cancel</button>
-              <button type="submit" className="btn-primary" disabled={!complete || busy !== null}>
+              <button type="submit" className="btn-primary" disabled={busy !== null} aria-disabled={!complete || undefined}>
                 {busy === "save" ? "Saving…" : "Save"}
               </button>
             </div>

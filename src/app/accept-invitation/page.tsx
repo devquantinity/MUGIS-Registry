@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { api, errorText, API_ROLE_LABELS, type Preview } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useTitle } from "@/lib/useTitle";
+import { useRequired } from "@/lib/useRequired";
 import AuthFrame, { FormError, Spinner, passwordProblems, useQueryParam } from "@/components/AuthFrame";
+import { FieldError } from "@/components/ui";
 
 /** The invitation link: /accept-invitation?token=… — set a password, then enrol TOTP. */
 export default function AcceptInvitationPage() {
@@ -29,11 +31,12 @@ export default function AcceptInvitationPage() {
       .catch((e) => setError(errorText(e)));
   }, [token]);
 
+  const { tried, check } = useRequired();
   const weak = password ? passwordProblems(password) : [];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || busy) return;
+    if (!token || busy || !check(!!password && !!confirm, e.currentTarget)) return;
     if (weak.length) { setError(`Your password needs ${weak.join(", ")}.`); return; }
     if (password !== confirm) { setError("The two passwords do not match."); return; }
     setBusy(true); setError(null);
@@ -62,18 +65,22 @@ export default function AcceptInvitationPage() {
               </div>
               <div>
                 <label htmlFor="password" className="label">Choose a password</label>
-                <input id="password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+                <input id="password" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password"
+                  aria-invalid={(tried && !password) || undefined} />
+                <FieldError>{tried && !password && "Choose a password."}</FieldError>
               </div>
               <div>
                 <label htmlFor="confirm" className="label">Confirm password</label>
-                <input id="confirm" type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+                <input id="confirm" type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password"
+                  aria-invalid={(tried && !confirm) || undefined} />
+                <FieldError>{tried && !confirm && "Type the password again."}</FieldError>
                 <p className={"mt-1 text-[13px] " + (weak.length ? "text-danger-700" : "text-soot/72")}>
                   {weak.length ? `Needs ${weak.join(", ")}.` : "At least 12 characters, with an uppercase letter, a lowercase letter and a number."}
                 </p>
               </div>
             </div>
             <FormError>{error}</FormError>
-            <button type="submit" disabled={busy || !password || !confirm} className="btn-primary mt-6 w-full !py-2.5">
+            <button type="submit" disabled={busy} aria-disabled={!password || !confirm || undefined} className="btn-primary mt-6 w-full !py-2.5">
               {busy ? <><Spinner /> Setting up…</> : <>Set password &amp; continue <span aria-hidden>→</span></>}
             </button>
           </>
