@@ -276,6 +276,7 @@ export function Select<T extends string = string>({
       {open && mounted && createPortal(
         <div
           ref={panelRef}
+          data-popover
           tabIndex={-1}
           role="listbox"
           aria-label={ariaLabel ?? heading}

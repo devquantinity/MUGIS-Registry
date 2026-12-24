@@ -361,7 +361,8 @@ export function Modal({ open, onClose, title, children, wide }: {
 }) {
   React.useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    // An open calendar or dropdown takes Escape for itself (preventDefault).
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) onClose(); };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -370,6 +371,8 @@ export function Modal({ open, onClose, title, children, wide }: {
       document.body.style.overflow = prev;
     };
   }, [open, onClose]);
+  // A press outside an open calendar or dropdown closes that, not the dialog.
+  const hadPopover = React.useRef(false);
   if (!open || typeof document === "undefined") return null;
   // Portalled to <body>: an ancestor with backdrop-filter (the frosted header,
   // cards) becomes the containing block for position:fixed, which pins the
@@ -379,7 +382,9 @@ export function Modal({ open, onClose, title, children, wide }: {
   // centred dialog it always was.
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4 short:p-2">
-      <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]"
+        onMouseDown={() => { hadPopover.current = !!document.querySelector("[data-popover]"); }}
+        onClick={() => { if (!hadPopover.current) onClose(); }} />
       <div role="dialog" aria-modal="true" aria-label={title}
         className={`mg-sheet relative z-10 max-h-sheet w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-white/60 dark:border-white/[0.08] bg-white/95 dark:bg-paper/95 shadow-raised backdrop-blur-xl sm:max-h-[85vh] sm:rounded-2xl short:max-h-[calc(100dvh-1rem)] sm:bg-white/85 sm:dark:bg-paper/90 ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-ink/[0.06] bg-white/95 dark:bg-paper/95 px-5 py-3.5 backdrop-blur-xl sm:bg-white/85 sm:dark:bg-paper/90">
