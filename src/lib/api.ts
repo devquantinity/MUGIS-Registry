@@ -249,6 +249,27 @@ export type Logbook = {
   skipped: { no_date: number; no_last_seen: number; no_role: number };
 };
 
+// logbook — benign and bariatric operations the caller enters for their own patients
+export type LogbookEntryInput = {
+  category: string; procedure: string; specify?: string; method?: string; date: string; role: string;
+};
+export type LogbookEntry = {
+  id: string; patient_id: string; category: string; procedure: string; specify: string | null; method: string | null;
+  date: string; role: string;
+  /** It counts in the period asked for. */
+  in_period: boolean;
+};
+export type LogbookPatient = {
+  id: string; registry_no: string; full_name: string | null; centre_name: string;
+  /** Counted from the patient's cancer records. */
+  operations: { label: string; date: string; role: string }[];
+  entries: LogbookEntry[];
+};
+export type LogbookChoiceGroup = {
+  category: string; label: string; procedures: { name: string; methods: string[]; specify: boolean }[];
+};
+export type LogbookPatients = { patients: LogbookPatient[]; choices: LogbookChoiceGroup[]; roles: string[] };
+
 export type AdminExport = ExportJob & { user: { id: string; email: string; full_name: string | null }; downloads: number };
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
@@ -441,7 +462,7 @@ export function publicRequest<T>(method: Method, path: string, body?: unknown): 
   return rawRequest<T>(method, path, body, null);
 }
 
-function qs(params: Record<string, string | number | undefined>): string {
+function qs(params: Record<string, string | number | boolean | undefined>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") p.set(k, String(v));
   const s = p.toString();
@@ -507,7 +528,8 @@ export const api = {
   consultants: (centreId: string) => request<StaffSummary[]>("GET", `/centres/${centreId}/consultants`),
 
   // patients — clinical roles; the database decides what each caller sees
-  patients: (q: { q?: string; centre_id?: string; page?: number; page_size?: number }) =>
+  /** `mine`: only patients the caller owns. */
+  patients: (q: { q?: string; centre_id?: string; mine?: boolean; page?: number; page_size?: number }) =>
     request<{ items: Patient[]; page: Page }>("GET", `/patients${qs(q)}`),
   patient: (id: string) => request<Patient>("GET", `/patients/${id}`),
   createPatient: (body: PatientInput) => request<Patient>("POST", "/patients", body),
@@ -556,6 +578,15 @@ export const api = {
     request<Logbook>("GET", `/logbook${qs({ from, to })}`),
   logbookFile: (from: string, to: string, format: "pdf" | "xlsx", year: string) =>
     requestFileGet(`/logbook/file${qs({ from, to, format, ...(year ? { year } : {}) })}`),
+
+  /** The caller's own patients counted in the period, and what can be entered for them. */
+  logbookPatients: (from: string, to: string) =>
+    request<LogbookPatients>("GET", `/logbook/patients${qs({ from, to })}`),
+  createLogbookEntry: (patient_id: string, body: LogbookEntryInput) =>
+    request<Omit<LogbookEntry, "in_period">>("POST", "/logbook/entries", { patient_id, ...body }),
+  updateLogbookEntry: (id: string, body: LogbookEntryInput) =>
+    request<Omit<LogbookEntry, "in_period">>("PUT", `/logbook/entries/${id}`, body),
+  removeLogbookEntry: (id: string) => request<{ id: string }>("DELETE", `/logbook/entries/${id}`),
 
   adminExports: (q: { page?: number; page_size?: number } = {}) =>
     request<{ items: AdminExport[]; page: Page }>("GET", `/admin/exports${qs(q)}`),

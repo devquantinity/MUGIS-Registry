@@ -130,12 +130,13 @@ export function DatePicker({ value, onChange, max, disabled, placeholder = "Pick
       if (btnRef.current?.contains(t) || panelRef.current?.contains(t)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // capture + preventDefault: Escape closes the calendar, not a dialog around it
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } };
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
 
@@ -191,7 +192,7 @@ export function DatePicker({ value, onChange, max, disabled, placeholder = "Pick
       </button>
 
       {open && !disabled && box && createPortal(
-        <div ref={panelRef} role="dialog" aria-label="Choose a date"
+        <div ref={panelRef} data-popover role="dialog" aria-label="Choose a date"
           style={{ position: "fixed", left: box.left, top: box.top, bottom: box.bottom, width: box.width, maxHeight: box.maxHeight }}
           className="z-[75] overflow-y-auto overscroll-contain rounded-xl border border-ink/10 bg-white dark:border-white/[0.08] dark:bg-paper p-3 shadow-raised">
           <div className="mb-2 flex items-center justify-between">

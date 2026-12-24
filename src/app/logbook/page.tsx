@@ -7,17 +7,21 @@
  * did, in which role, in the period they pick, one page per centre. The API
  * counts only the cancer records the user owns (an operation on its date of
  * surgery, a staging laparoscopy on its own date) once Last seen is filled;
- * nobody can generate another person's logbook. Counts only: no patient data.
- * Spec: mugis-backend docs/superpowers/specs/2026-12-21-logbook-design.md
+ * nobody can generate another person's logbook. The counts and files hold no
+ * patient data. Benign and bariatric operations, which no cancer record holds,
+ * are entered here per patient (components/LogbookPatients).
+ * Spec: mugis-backend docs/superpowers/specs/2026-12-21-logbook-design.md and
+ * 2026-12-24-logbook-benign-bariatric-design.md
  */
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
-import { api, errorText, loadErrorDictionary, type Logbook, type LogbookPage, type LogbookRow } from "@/lib/api";
+import { api, errorText, loadErrorDictionary, type Logbook, type LogbookPage, type LogbookPatients, type LogbookRow } from "@/lib/api";
 import { Card, EmptyState, Field, PageHeader, Table, Td, Th } from "@/components/ui";
 import { Select } from "@/components/Select";
 import { DatePicker } from "@/components/DatePicker";
+import { LogbookPatientList } from "@/components/LogbookPatients";
 
 type Year = "none" | "1" | "2" | "3";
 const YEARS: { value: Year; label: string }[] = [
@@ -53,18 +57,24 @@ function OwnLogbook() {
   const [to, setTo] = useState(isoToday());
   const [year, setYear] = useState<Year>("none");
   const [book, setBook] = useState<Logbook | null>(null);
+  const [people, setPeople] = useState<LogbookPatients | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"show" | "pdf" | "xlsx" | null>(null);
 
   const badRange = !from || !to || from > to;
 
-  const show = useCallback(async (f: string, t: string) => {
+  /** Counts the period; false when that failed. */
+  const show = useCallback(async (f: string, t: string): Promise<boolean> => {
     setBusy("show");
     setError(null);
     try {
-      setBook(await api.logbook(f, t));
+      const [b, p] = await Promise.all([api.logbook(f, t), api.logbookPatients(f, t)]);
+      setBook(b);
+      setPeople(p);
+      return true;
     } catch (e) {
       setError(errorText(e));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -102,7 +112,7 @@ function OwnLogbook() {
     <>
       <PageHeader
         title="Logbook"
-        subtitle="Your own operations, counted from the cancer records you own. Choose the period to count, then show or download it."
+        subtitle="Your own operations, counted from the cancer records you own and the benign and bariatric operations you add below. Choose the period to count, then show or download it."
       />
 
       <Card className="mb-5">
@@ -150,8 +160,11 @@ function OwnLogbook() {
               ].filter(Boolean).join(" · ")}. Fill these in on the records to count them.
             </p>
           )}
+          {people && (
+            <LogbookPatientList data={people} from={book.from} to={book.to} onChanged={() => show(book.from, book.to)} />
+          )}
           {book.pages.length === 0 ? (
-            <EmptyState title="No operations recorded in this period." hint="Operations count on their date of surgery, once Role and Last seen are filled in." />
+            <EmptyState title="No operations recorded in this period." hint="Operations in cancer records count on their date of surgery, once Role and Last seen are filled in." />
           ) : (
             <div className="space-y-6">
               {book.pages.map((p) => <CentrePage key={p.centre_id} page={p} columns={book.columns} />)}
