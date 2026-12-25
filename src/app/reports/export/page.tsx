@@ -12,7 +12,7 @@
  * The System Admin has no patient access: they see the export log instead.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
 import {
@@ -21,10 +21,10 @@ import {
 } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { useRequired } from "@/lib/useRequired";
-import { Badge, Card, Check, EmptyState, Field, FieldError, Modal, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
+import { Badge, Card, Check, EmptyState, Field, FieldError, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
 import { Select } from "@/components/Select";
 import { DatePicker } from "@/components/DatePicker";
-import OtpInput from "@/components/OtpInput";
+import { CodeDownloadDialog } from "@/components/CodeDownloadDialog";
 
 const FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
   { value: "xlsx", label: "Excel", hint: "A sheet per cancer type, plus a data dictionary" },
@@ -382,58 +382,14 @@ function ExportCard({ job: j, onDownload }: { job: ExportJob; onDownload: () => 
 function DownloadDialog({ job, onClose, onDone, onGone }: {
   job: ExportJob | null; onClose: () => void; onDone: (name: string) => void; onGone: () => void;
 }) {
-  const [code, setCode] = useState<string[]>(Array(6).fill(""));
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const sent = useRef(false);
-  const { tried, check, reset } = useRequired();
-
-  useEffect(() => { if (job) { setCode(Array(6).fill("")); setError(null); sent.current = false; reset(); } }, [job, reset]);
-
-  async function go(digits: string[], from?: Element) {
-    if (!job || busy || sent.current || !check(digits.every((d) => d !== ""), from)) return;
-    sent.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const { blob, filename } = await api.downloadExport(job.id, digits.join(""));
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      onDone(filename);
-    } catch (e) {
-      setError(errorText(e));
-      setCode(Array(6).fill(""));
-      sent.current = false;
-      if (e instanceof ApiError && (e.reason === "export_expired" || e.reason === "export_not_found")) onGone();
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <Modal open={!!job} onClose={onClose} title="Confirm with your authenticator">
-      <p className="text-sm leading-relaxed text-soot">
-        Enter the 6-digit code from your authenticator app to download{" "}
-        <span className="font-medium text-ink">{job?.file_name ?? "this export"}</span>.
-        {job?.password_protected && " You will also need the file password to open it."}
-      </p>
-      <div className="mt-4">
-        <OtpInput code={code} onCode={setCode} disabled={busy} invalid={tried} onComplete={(d) => go(d)} />
-      </div>
-      {error && <p className="mt-3 rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
-      <div className="mt-4 flex justify-end gap-2">
-        <button onClick={onClose} className="btn-secondary">Cancel</button>
-        <button onClick={(e) => go(code, e.currentTarget)} className="btn-primary" disabled={busy} aria-disabled={code.some((d) => d === "") || undefined}>
-          {busy ? "Downloading…" : "Download"}
-        </button>
-      </div>
-    </Modal>
+    <CodeDownloadDialog open={!!job} onClose={onClose} onDone={onDone}
+      fetchFile={(code) => api.downloadExport(job!.id, code)}
+      onFailed={(e) => { if (e instanceof ApiError && (e.reason === "export_expired" || e.reason === "export_not_found")) onGone(); }}>
+      Enter the 6-digit code from your authenticator app to download{" "}
+      <span className="font-medium text-ink">{job?.file_name ?? "this export"}</span>.
+      {job?.password_protected && " You will also need the file password to open it."}
+    </CodeDownloadDialog>
   );
 }
 

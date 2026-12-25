@@ -7,11 +7,14 @@
  * did, in which role, in the period they pick, one page per centre. The API
  * counts only the cancer records the user owns (an operation on its date of
  * surgery, a staging laparoscopy on its own date) once Last seen is filled;
- * nobody can generate another person's logbook. The counts and files hold no
- * patient data. Benign and bariatric operations, which no cancer record holds,
- * are entered here per patient (components/LogbookPatients).
- * Spec: mugis-backend docs/superpowers/specs/2026-12-21-logbook-design.md and
- * 2026-12-24-logbook-benign-bariatric-design.md
+ * nobody can generate another person's logbook. The counts hold no patient
+ * data; the PDF and Excel also list each operation counted from a cancer
+ * record by patient, so downloading them needs an authenticator code. Benign
+ * and bariatric operations, which no cancer record holds, are entered here per
+ * patient (components/LogbookPatients); the files only count them.
+ * Spec: mugis-backend docs/superpowers/specs/2026-12-21-logbook-design.md,
+ * 2026-12-24-logbook-benign-bariatric-design.md and
+ * 2026-12-25-logbook-patient-list-design.md
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -19,9 +22,10 @@ import { useTitle } from "@/lib/useTitle";
 import { useSession } from "@/lib/session";
 import { api, errorText, loadErrorDictionary, type Logbook, type LogbookPage, type LogbookPatients, type LogbookRow } from "@/lib/api";
 import { useRequired } from "@/lib/useRequired";
-import { Card, EmptyState, Field, PageHeader, Table, Td, Th } from "@/components/ui";
+import { Card, EmptyState, Field, PageHeader, Table, Td, Th, Toast } from "@/components/ui";
 import { Select } from "@/components/Select";
 import { DatePicker } from "@/components/DatePicker";
+import { CodeDownloadDialog } from "@/components/CodeDownloadDialog";
 import { LogbookPatientList } from "@/components/LogbookPatients";
 
 type Year = "none" | "1" | "2" | "3";
@@ -60,7 +64,10 @@ function OwnLogbook() {
   const [book, setBook] = useState<Logbook | null>(null);
   const [people, setPeople] = useState<LogbookPatients | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"show" | "pdf" | "xlsx" | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** The file waiting for an authenticator code. */
+  const [asking, setAsking] = useState<"pdf" | "xlsx" | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const badRange = !from || !to || from > to;
   const wrongOrder = !!from && !!to && from > to;
@@ -68,7 +75,7 @@ function OwnLogbook() {
 
   /** Counts the period; false when that failed. */
   const show = useCallback(async (f: string, t: string): Promise<boolean> => {
-    setBusy("show");
+    setBusy(true);
     setError(null);
     try {
       const [b, p] = await Promise.all([api.logbook(f, t), api.logbookPatients(f, t)]);
@@ -79,33 +86,12 @@ function OwnLogbook() {
       setError(errorText(e));
       return false;
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }, []);
 
   // First visit: this year so far.
   useEffect(() => { loadErrorDictionary(); show(from, to); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const download = async (format: "pdf" | "xlsx") => {
-    setBusy(format);
-    setError(null);
-    try {
-      const { blob, filename } = await api.logbookFile(from, to, format, year === "none" ? "" : year);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      // Revoking at once can cancel the download in some browsers (as on Data export).
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const skipped = book ? book.skipped.no_date + book.skipped.no_last_seen + book.skipped.no_role : 0;
   // The logbook on screen matches the dates chosen only after Show.
@@ -133,14 +119,14 @@ function OwnLogbook() {
             <Select<Year> value={year} onChange={setYear} options={YEARS} ariaLabel="Year of training" />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn-primary" disabled={busy !== null} aria-disabled={badRange || undefined}>
-              {busy === "show" ? "Counting…" : "Show"}
+            <button type="submit" className="btn-primary" disabled={busy} aria-disabled={badRange || undefined}>
+              {busy ? "Counting…" : "Show"}
             </button>
-            <button type="button" className="btn-secondary" disabled={busy !== null} aria-disabled={badRange || undefined} onClick={(e) => { if (check(!badRange, e.currentTarget)) download("pdf"); }}>
-              {busy === "pdf" ? "Preparing…" : "Download PDF"}
+            <button type="button" className="btn-secondary" disabled={busy} aria-disabled={badRange || undefined} onClick={(e) => { if (check(!badRange, e.currentTarget)) setAsking("pdf"); }}>
+              Download PDF
             </button>
-            <button type="button" className="btn-secondary" disabled={busy !== null} aria-disabled={badRange || undefined} onClick={(e) => { if (check(!badRange, e.currentTarget)) download("xlsx"); }}>
-              {busy === "xlsx" ? "Preparing…" : "Download Excel"}
+            <button type="button" className="btn-secondary" disabled={busy} aria-disabled={badRange || undefined} onClick={(e) => { if (check(!badRange, e.currentTarget)) setAsking("xlsx"); }}>
+              Download Excel
             </button>
           </div>
         </form>
@@ -175,6 +161,14 @@ function OwnLogbook() {
           )}
         </div>
       )}
+
+      <CodeDownloadDialog open={asking !== null} onClose={() => setAsking(null)}
+        fetchFile={(code) => api.logbookFile(from, to, asking!, year === "none" ? "" : year, code)}
+        onDone={(name) => { setAsking(null); setToast(`Downloaded ${name}`); }}>
+        This file lists your patients by name. Enter the 6-digit code from your authenticator app to download the{" "}
+        <span className="font-medium text-ink">{asking === "xlsx" ? "Excel" : "PDF"} logbook</span>.
+      </CodeDownloadDialog>
+      <Toast message={toast} onDone={() => setToast(null)} />
     </>
   );
 }
